@@ -352,6 +352,48 @@ test('real Rust: concurrent replay, stale state, restart and internal-field reda
   assert.doesNotMatch(JSON.stringify(projected), /private-lease|private-worker|\/private\/artifact|private-receipt/);
 });
 
+test('real private HTTP composition saves a multi-skill role, appends atomically, and preserves replay', async t => {
+  const binaryPath = path.join(repoRoot, 'native-core/target/release/atlas-core');
+  const dist = path.join(repoRoot, 'desktop-shell/dist/main/skillCatalog.js');
+  if (!requireBuild(t, [binaryPath, dist])) return;
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'daftar-staff-runtime-'));
+  const runtime = createRuntime({ repoRoot, binaryPath, dataDir, generate: () => assert.fail('Staff edits must not call a provider') });
+  t.after(async () => { await runtime.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+  const { origin, request } = await withServer(t, runtime);
+  assert.equal((await fetch(origin + '/v1/skills')).status, 401);
+  const catalogue = await (await request('/v1/skills')).json();
+  assert.equal(catalogue.ok, true);
+  const [a, b, c] = catalogue.skills.slice(0, 3).map(row => {
+    assert.deepEqual(Object.keys(row).sort(), ['name', 'path', 'sha256']);
+    assert.match(row.sha256, /^[a-f0-9]{64}$/);
+    return row.path;
+  });
+  assert.ok(a && b && c);
+  const initial = await (await request('/v1/office')).json();
+  const office = initial.snapshot.offices[0];
+  const hire = { id: 'hire-hybrid', expectedStateHash: initial.stateHash, command: {
+    action: 'hire_employee', companyId: office.companyId, officeId: office.id,
+    name: 'Fixture art specialist', role: 'Build and review editable scenes', skillPaths: [b, a] } };
+  const hiredResponse = await request('/v1/commands', hire);
+  assert.equal(hiredResponse.status, 200);
+  const hired = await hiredResponse.json();
+  const person = hired.snapshot.employees.find(row => row.name === hire.command.name);
+  assert.deepEqual(person.skillPaths, [b, a]);
+  const append = { id: 'append-hybrid', expectedStateHash: hired.stateHash, command: {
+    action: 'update_employee', employeeId: person.id, addSkillPaths: [a, c] } };
+  const changed = await (await request('/v1/commands', append)).json();
+  assert.equal(changed.ok, true);
+  assert.deepEqual(changed.snapshot.employees.find(row => row.id === person.id), {
+    ...person, skillPaths: [b, a, c], updatedAt: changed.snapshot.employees.find(row => row.id === person.id).updatedAt,
+  });
+  assert.deepEqual(changed.snapshot.jobs, initial.snapshot.jobs);
+  assert.deepEqual(changed.snapshot.authority.grants, initial.snapshot.authority.grants);
+  assert.equal((await (await request('/v1/commands', append)).json()).replayed, true);
+  const stale = await request('/v1/commands', { ...append, id: 'stale-hybrid', command: { ...append.command, addSkillPaths: ['skills/test/SKILL.md'] } });
+  assert.equal(stale.status, 409);
+  assert.equal(runtime.status().worker.enabled, false);
+});
+
 test('invalid programmatic adapter fails before creating state or registry leases', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'daftar-invalid-adapter-'));
   const dataDir = path.join(root, 'not-created');

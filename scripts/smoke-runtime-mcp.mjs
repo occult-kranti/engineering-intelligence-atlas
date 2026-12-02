@@ -90,8 +90,12 @@ try {
   await initialize(client);
   const listed = await client.call('tools/list', {});
   assert.deepEqual(listed.result.tools.map(t => t.name).sort(),
-    ['creative_assign', 'creative_cancel', 'creative_inventory', 'creative_job', 'creative_run', 'model_pool_cancel', 'model_pool_request', 'model_pool_select', 'model_pool_status', 'office_command', 'office_query', 'office_summary', 'runtime_status', 'worker_set_enabled']);
-  record('MCP initializes and advertises the fourteen bounded runtime tools');
+    ['creative_assign', 'creative_cancel', 'creative_inventory', 'creative_job', 'creative_run', 'model_pool_cancel', 'model_pool_request', 'model_pool_select', 'model_pool_status', 'office_command', 'office_query', 'office_summary', 'runtime_status', 'skill_catalog', 'worker_set_enabled']);
+  record('MCP initializes and advertises the fifteen bounded runtime tools');
+  const skills = await tool(client, 'skill_catalog');
+  assert.ok(skills.skills.length >= 2);
+  assert.ok(skills.skills.every(row => Object.keys(row).sort().join(',') === 'name,path,sha256'));
+  record('The private catalog returns verified skill metadata through the stdio adapter');
 
   const status = await tool(client, 'runtime_status');
   assert.equal(status.worker.enabled, false);

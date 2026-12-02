@@ -51,6 +51,12 @@ class AtlasClient {
     try { response = await this.fetcher(c.url + route, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), redirect: 'error', signal: AbortSignal.timeout(timeoutMs) }); }
     catch { throw new Error('Workspace unavailable. Check the connected desktop, website or runtime. The action may already be saved; refresh before retrying.'); }
     if (response.status === 401 || response.status===403&&c.kind!=='runtime') throw new Error('This editor connection expired or was revoked. Pair it again.');
+    // A catalog read can fall back to literal paths only when an older
+    // runtime explicitly has no endpoint. Never hide denial or malformed data.
+    if (c.kind === 'runtime' && route === '/v1/skills' && method === 'GET' && [404, 405, 501].includes(response.status)) {
+      try { await response.body?.cancel(); } catch {}
+      return null;
+    }
     if (response.status === 409) throw new Error('The request conflicts with newer workspace state. Refresh before retrying.');
     if (!response.headers.get('content-type')?.includes('application/json')) throw new Error(c.kind==='runtime'?'Runtime did not return JSON. Verify its configured origin.':'The site returned its sign-in page. Use the complete device pairing JSON.');
     const declared=Number(response.headers.get('content-length'));
@@ -87,6 +93,21 @@ class AtlasClient {
     const data = await this.call('officeSnapshot');
     if (!data?.ok || !data.snapshot) throw new Error(data?.error || 'The desktop office could not be read.');
     return { snapshot: data.snapshot, revision: null, updatedAt: null };
+  }
+  async skillCatalog() {
+    if (this.connection.kind !== 'runtime') return null;
+    const response = await this.request('/v1/skills');
+    if (response === null) return null;
+    if (!Array.isArray(response.skills) || response.skills.length > 500) throw new Error('Runtime skill catalog is invalid.');
+    const seen = new Set();
+    return response.skills.map(row => {
+      if (!row || typeof row.name !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.name) || row.name.length > 64 ||
+          row.path !== `skills/${row.name}/SKILL.md` || typeof row.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(row.sha256) || seen.has(row.path)) {
+        throw new Error('Runtime skill catalog is invalid.');
+      }
+      seen.add(row.path);
+      return {path: row.path, name: row.name, sha256: row.sha256};
+    });
   }
   async command(command) {
     if (!command || typeof command.action !== 'string') throw new Error('Invalid office command.');

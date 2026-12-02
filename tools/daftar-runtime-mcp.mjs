@@ -29,7 +29,7 @@ const ID_PATTERN = /^[A-Za-z0-9_.:-]{1,160}$/;
 const EMPTY_SCHEMA = { type: 'object', properties: {}, additionalProperties: false };
 const READ_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const OFFICE_QUERY_SCHEMA = LOCAL_TOOL_DEFINITIONS.find(tool => tool.name === 'office_query').inputSchema;
-const ROUTES = new Set(['GET /v1/status', 'GET /v1/office', 'POST /v1/commands', 'POST /v1/workers', 'POST /v1/models/pull', 'POST /v1/models/cancel', 'POST /v1/models/select', 'POST /v1/creative/assign', 'POST /v1/creative/run', 'POST /v1/creative/cancel']);
+const ROUTES = new Set(['GET /v1/status', 'GET /v1/office', 'GET /v1/skills', 'POST /v1/commands', 'POST /v1/workers', 'POST /v1/models/pull', 'POST /v1/models/cancel', 'POST /v1/models/select', 'POST /v1/creative/assign', 'POST /v1/creative/run', 'POST /v1/creative/cancel']);
 const MODEL_SCOPE_SCHEMA = { companyId: { type: 'string', pattern: ID_PATTERN.source }, employeeId: { type: 'string', pattern: ID_PATTERN.source } };
 const MODEL_REF_SCHEMA = { type: 'string', enum: ['llama3.2:1b', 'qwen3:4b', 'qwen3:8b'] };
 const CREATIVE_TOOLS = ['blender', 'unreal', 'inkscape', 'ffmpeg', 'adobe-photoshop'];
@@ -48,6 +48,11 @@ export const TOOL_DEFINITIONS = Object.freeze([
   {
     name: 'office_summary', title: 'Read Daftar office summary',
     description: 'Read office collection counts, budget totals, and the current stateHash needed for an owner command. Full records, prompts, chat bodies, credentials, and local paths are omitted. Use office_query for bounded metadata pages.',
+    inputSchema: EMPTY_SCHEMA, annotations: READ_ANNOTATIONS,
+  },
+  {
+    name: 'skill_catalog', title: 'List reviewed Daftar skills',
+    description: 'Read installed skill names, canonical paths and content hashes only. Choose an ordered skillPaths list for hire_employee. To add without replacing, use update_employee with addSkillPaths. Skill choices do not grant authority.',
     inputSchema: EMPTY_SCHEMA, annotations: READ_ANNOTATIONS,
   },
   {
@@ -539,6 +544,22 @@ export function createToolHandler({ request }) {
         exactArgs(args, []);
         const result = requireOffice(await request('GET', '/v1/office'));
         return { ok: true, metadataOnly: true, stateHash: result.stateHash, summary: officeSummary(result.snapshot) };
+      }
+      case 'skill_catalog': {
+        exactArgs(args, []);
+        const result = await request('GET', '/v1/skills');
+        if (!Array.isArray(result.skills) || result.skills.length > 256) throw new ToolError('Runtime returned an invalid skill catalog.', 'runtime_bad_response');
+        const seen = new Set();
+        const skills = result.skills.map(row => {
+          const name = isObject(row) && typeof row.path === 'string'
+            ? /^skills\/([a-z][a-z0-9-]{0,63})\/SKILL\.md$/.exec(row.path)?.[1] : null;
+          if (!name || name !== row.name || typeof row.sha256 !== 'string' || !HASH_PATTERN.test(row.sha256) || seen.has(row.path)) {
+            throw new ToolError('Runtime returned an invalid skill catalog row.', 'runtime_bad_response');
+          }
+          seen.add(row.path);
+          return { path: row.path, name, sha256: row.sha256 };
+        });
+        return { ok: true, skills };
       }
       case 'office_query': {
         let stateHash;

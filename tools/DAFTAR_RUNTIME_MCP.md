@@ -6,7 +6,12 @@ See the [architecture and platform research](../project/CLOUD_RUNTIME_PLAN.md), 
 
 ## Team definitions and ownership
 
-`office_command` includes `update_employee` (`employeeId`, plus at least one of `name`, `role`, `skillPaths`), `rename_department` (`departmentId`, `name`) and `rename_office` (`officeId`, `name`). These follow the same unique receipt ID and expected-state-hash contract as other owner commands. The native backend checks ownership and scoped `team.manage` authority. Metadata edits cannot move employee identity, change lifecycle, or grant capabilities. Empty `skillPaths` removes skill bindings; repository paths remain validated by the native core.
+1. Read `skill_catalog` for installed, hash-checked skill names and paths. Choose a short outcome as the `role`, one primary skill, and only the support skills the work needs.
+2. To hire, use `office_command` with `action: "hire_employee"`, `companyId`, `officeId`, optional `departmentId`, `name`, `role` and ordered `skillPaths`. For example, combine spatial production and game reconstruction for a game-art role; use the Blender scene production skill when installed and relevant.
+3. As the project changes, use `action: "update_employee"`, the same `employeeId` and a nonempty `addSkillPaths` array. The core appends only missing paths atomically and preserves order, name, role, identity, jobs, lifecycle and grants. Overlap is harmless. A batch that exceeds 20 saved paths fails without a partial update. `skillPaths` on update is **explicit replacement**, including empty to clear; do not send both fields.
+4. Use a stable receipt ID and a fresh expected state hash. In a delegated context, use `apply_employee_command` and Donna's active scoped `team.manage` authority. Confirm the saved employee; do not simulate owner authority or create a new ID after an uncertain write. Chat without a connected command tool can draft a role but cannot hire or update anyone.
+
+The dispatcher resolves the employee's current pins against installed brief hashes for each newly prepared job. Within the task context budget, it gives the first verified skill priority, then prioritizes supporting skills whose names match the job. References that do not fit are identified as metadata when space permits; they are not instructions or capabilities. Running provider calls are not rewritten. Updating skills never starts a job, widens authority, or pulls an external skill.
 
 Use the existing hire/fire and pause/resume commands for lifecycle changes. Donna is the global coordinator; each company, office and department retains its own permanent assistant assignment. Permanent assistants cannot be fired. A specialist retirement is terminal and retains its historical records. Scope filters in `office_query` remain read filters, not permission grants.
 
@@ -33,12 +38,13 @@ This is the conventional configuration shape for stdio MCP clients; each host ma
 
 ## Tools
 
-The adapter exposes 14 reviewed tools.
+The adapter exposes 15 reviewed tools.
 
 | Tool | Purpose | Mutation behavior |
 | --- | --- | --- |
 | `runtime_status` | Worker enabled/running state and capability metadata | Read only |
 | `office_summary` | Collection counts, budget totals and current state hash | Read only |
+| `skill_catalog` | Installed skill names, safe reference paths and hashes | Read only; no bodies, paths to host files or permission changes |
 | `office_query` | Bounded, optionally scoped metadata pages | Read only; read filters do not grant permissions |
 | `office_command` | One explicit owner action through the native receipt transaction | Stable ID and expected state hash required |
 | `worker_set_enabled` | Start or stop the runtime pool | Enabling can immediately run authorized, billable jobs |

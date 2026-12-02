@@ -72,13 +72,27 @@ test('control credential is read only from a bounded private regular file, never
 test('the adapter advertises only owner-facing tools and accurate worker side effects', async () => {
   const f = fixture(); const process = await initialized(f.handler);
   const response = await process(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }));
-  assert.deepEqual(response.result.tools.map(t => t.name), ['runtime_status', 'office_summary', 'office_query', 'office_command', 'worker_set_enabled', 'model_pool_status', 'model_pool_request', 'model_pool_cancel', 'model_pool_select', 'creative_inventory', 'creative_assign', 'creative_run', 'creative_job', 'creative_cancel']);
+  assert.deepEqual(response.result.tools.map(t => t.name), ['runtime_status', 'office_summary', 'skill_catalog', 'office_query', 'office_command', 'worker_set_enabled', 'model_pool_status', 'model_pool_request', 'model_pool_cancel', 'model_pool_select', 'creative_inventory', 'creative_assign', 'creative_run', 'creative_job', 'creative_cancel']);
   assert.equal(f.calls.length, 0);
   const owner = TOOL_DEFINITIONS.find(t => t.name === 'office_command');
   assert.equal(owner.annotations.openWorldHint, true);
   for (const action of ['claim_job', 'reserve_job', 'finish_job', 'heartbeat_job', 'reserve_external', 'settle_external', 'put_cache', 'get_cache', 'tick_schedules', 'import_cloud_message']) assert.equal(owner.inputSchema.properties.command.properties.action.enum.includes(action), false, action);
   const worker = TOOL_DEFINITIONS.find(t => t.name === 'worker_set_enabled');
   assert.equal(worker.annotations.readOnlyHint, false); assert.equal(worker.annotations.idempotentHint, false); assert.equal(worker.annotations.openWorldHint, true); assert.match(worker.description, /charges/);
+});
+
+test('skill catalog exposes only reviewed metadata and rejects malformed rows', async () => {
+  const row = { path: 'skills/blender-scene-production/SKILL.md', name: 'blender-scene-production', sha256: HASH };
+  let skills = [{ ...row, body: 'PRIVATE BODY', hostPath: '/private' }];
+  const f = fixture({ request: async () => ({ ok: true, skills }) });
+  assert.deepEqual(await f.handler('skill_catalog', {}), { ok: true, skills: [row] });
+  assert.deepEqual(f.calls, [{ method: 'GET', route: '/v1/skills', body: undefined }]);
+  await assert.rejects(f.handler('skill_catalog', { path: '/private' }));
+  assert.equal(f.calls.length, 1);
+  for (const bad of [[row, row], [{ ...row, name: 'wrong' }], [{ ...row, path: 'skills/../SKILL.md' }], [{ ...row, sha256: 'bad' }]]) {
+    skills = bad;
+    await assert.rejects(f.handler('skill_catalog', {}), /invalid skill catalog row/);
+  }
 });
 
 test('model tools validate scope, reviewed refs and bounded download receipts before transport', async () => {
@@ -239,7 +253,7 @@ test('owner commands preserve envelope identity and return a successful compact 
 });
 test('runtime MCP forwards employee definition and organization naming operations with stable receipts',async()=>{
   const f=fixture(),definition=TOOL_DEFINITIONS.find(tool=>tool.name==='office_command');
-  const commands=[{action:'update_employee',employeeId:'employee-1',role:'Backend engineer',skillPaths:[]},{action:'rename_department',departmentId:'department-1',name:'Backend'},{action:'rename_office',officeId:'office-1',name:'Engineering'}];
+  const commands=[{action:'hire_employee',companyId:'company-a',officeId:'office-a',name:'Hybrid designer',role:'Model and animate scenes',skillPaths:['skills/spatial-3d-production-engineering/SKILL.md','skills/game-reconstruction-engineering/SKILL.md']},{action:'update_employee',employeeId:'employee-1',addSkillPaths:['skills/graph-memory-research/SKILL.md']},{action:'update_employee',employeeId:'employee-1',role:'Backend engineer',skillPaths:[]},{action:'rename_department',departmentId:'department-1',name:'Backend'},{action:'rename_office',officeId:'office-1',name:'Engineering'}];
   for(const [index,value] of commands.entries()) {
     assert.ok(definition.inputSchema.properties.command.properties.action.enum.includes(value.action));
     const envelope={id:`management-${index}`,expectedStateHash:HASH,command:value};

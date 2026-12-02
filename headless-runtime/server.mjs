@@ -97,6 +97,7 @@ export function createServer({ runtime, token, allowedHosts = [], allowedOrigins
       try {
         if (req.url === '/v1/status' && req.method === 'GET') return writeJson(res, 200, await runtime.status());
         if (req.url === '/v1/office' && req.method === 'GET') return writeJson(res, 200, await runtime.snapshot());
+        if (req.url === '/v1/skills' && req.method === 'GET') return writeJson(res, 200, { ok: true, skills: runtime.skillCatalog() });
         if ((req.url === '/v1/models' || req.url.startsWith('/v1/models?')) && req.method === 'GET') {
           const query = new URL(req.url, 'http://127.0.0.1').searchParams;
           if ([...query.keys()].some(key => !['companyId', 'employeeId'].includes(key)) || query.getAll('companyId').length !== 1 || query.getAll('employeeId').length > 1) {

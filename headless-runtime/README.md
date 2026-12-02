@@ -16,6 +16,10 @@ workspace has been migrated automatically. Desktop remote-client mode and a publ
 ChatGPT OAuth/MCP gateway remain separate integration work. See the repository's
 deployment plan and the cloud-device runbook for those boundaries.
 
+## Employee skill composition
+
+`GET /v1/skills` requires the private owner bearer and returns only installed skill names, paths and hashes. The standard command endpoint accepts an ordered `skillPaths` array when hiring; `update_employee` accepts `addSkillPaths` to add skills without replacing the existing list. Existing clients can still explicitly replace with `skillPaths`. See the [MCP role and skill workflow](../tools/DAFTAR_RUNTIME_MCP.md#team-definitions-and-ownership).
+
 ## Build and test
 
 From the repository root, with Node 22 or newer and Rust 1.89 or newer:

@@ -41,7 +41,7 @@ function unwrap(result) {
 
 /** Injectable controller; persistent command idempotency belongs to the Rust core. */
 export class RuntimeController {
-  constructor({ office, worker, projectSnapshot, stateHash, modelPool, cloudSync, creativeTools, capabilities = {} }) {
+  constructor({ office, worker, projectSnapshot, stateHash, modelPool, cloudSync, creativeTools, skillCatalog = () => [], capabilities = {} }) {
     this.office = office;
     this.worker = worker;
     this.projectSnapshot = projectSnapshot;
@@ -50,6 +50,7 @@ export class RuntimeController {
     this.modelPool = modelPool;
     this.cloudSync = cloudSync;
     this.creativeTools = creativeTools;
+    this.skillCatalog = skillCatalog;
     this.singleRun = null;
     this.closing = null;
   }
@@ -175,6 +176,7 @@ export function createRuntime(options = {}) {
     modules = {
       ...require(path.join(dist, 'office.js')),
       ...require(path.join(dist, 'officeWorker.js')),
+      ...require(path.join(dist, 'skillCatalog.js')),
       ...require(path.join(dist, 'providers.js')),
       ...require(path.join(dist, 'ollama.js')),
       ...require(path.join(dist, 'modelPool.js')),
@@ -246,7 +248,7 @@ export function createRuntime(options = {}) {
     }, concurrency);
     office.startObserving();
     cloudSync.start();
-    return new RuntimeController({ office, worker, modelPool, cloudSync, creativeTools,
+    return new RuntimeController({ office, worker, modelPool, cloudSync, creativeTools, skillCatalog: () => modules.skillCatalog(seedDir),
       projectSnapshot: modules.cloudSnapshot, stateHash: modules.syncStateHash,
       capabilities: { providerAdapters: ['openai', 'anthropic', 'ollama-loopback'],
         configuredProviders: ['openai', 'anthropic'].filter(provider => !!secrets[provider]),

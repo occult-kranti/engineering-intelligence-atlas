@@ -42,11 +42,15 @@ impl OfficeSnapshot {
 
     pub(super) fn update_employee(&mut self, p: &Value) -> Result<()> {
         let fields = p.as_object().ok_or_else(|| fail("INVALID_INPUT", "Missing employee update"))?;
-        if fields.keys().any(|key| !["action", "employeeId", "name", "role", "skillPaths"].contains(&key.as_str())) {
-            return Err(fail("INVALID_INPUT", "Employee edits only accept name, role and skillPaths; identity, scope, lifecycle and grants use their own commands"));
+        if fields.keys().any(|key| !["action", "employeeId", "name", "role", "skillPaths", "addSkillPaths"].contains(&key.as_str())) {
+            return Err(fail("INVALID_INPUT", "Employee edits only accept name, role, skillPaths and addSkillPaths; identity, scope, lifecycle and grants use their own commands"));
         }
-        if !["name", "role", "skillPaths"].iter().any(|key| fields.contains_key(*key)) {
+        if !["name", "role", "skillPaths", "addSkillPaths"].iter().any(|key| fields.contains_key(*key)) {
             return Err(fail("INVALID_INPUT", "Provide at least one employee definition field"));
+        }
+        let adding = fields.contains_key("addSkillPaths");
+        if adding && fields.contains_key("skillPaths") {
+            return Err(fail("INVALID_INPUT", "Use either addSkillPaths or skillPaths, not both"));
         }
         let employee_id = string(p, "employeeId", 100)?;
         let staff = self.staff(&employee_id)?;
@@ -55,18 +59,25 @@ impl OfficeSnapshot {
         }
         let name = if p.get("name").is_some() { string(p, "name", 150)? } else { staff.name.clone() };
         let role = if p.get("role").is_some() { string(p, "role", 200)? } else { staff.role.clone() };
-        let skill_paths = if p.get("skillPaths").is_some() {
-            if !p["skillPaths"].is_array() {
-                return Err(fail("INVALID_INPUT", "skillPaths must be an array"));
+        let mut added = Vec::new();
+        let skill_paths = if adding {
+            let paths = employee_skill_paths(p, "addSkillPaths")?;
+            if paths.is_empty() {
+                return Err(fail("INVALID_INPUT", "addSkillPaths must include at least one skill"));
             }
-            let paths = strings(p, "skillPaths", 20)?;
-            if paths.iter().any(|path| !safe_relative(path) || !path.starts_with("skills/") || !path.ends_with("/SKILL.md"))
-                || paths.iter().collect::<HashSet<_>>().len() != paths.len()
-            {
-                return Err(fail("INVALID_INPUT", "Skills must be distinct repository-relative skills/.../SKILL.md references"));
+            // Preserve existing entries, including legacy references. Compute against
+            // the current staff definition under the normal workspace write lock.
+            added.extend(paths.into_iter().filter(|path| !staff.skill_paths.contains(path)));
+            if staff.skill_paths.len() + added.len() > MAX_EMPLOYEE_SKILLS {
+                return Err(fail("CAPACITY", "Adding these skills would exceed the employee's 20-skill limit"));
             }
-            paths
+            let mut merged = staff.skill_paths.clone();
+            merged.extend(added.iter().cloned());
+            merged
+        } else if fields.contains_key("skillPaths") {
+            employee_skill_paths(p, "skillPaths")?
         } else { staff.skill_paths.clone() };
+        let skill_path_count = skill_paths.len();
         // Validate the entire edit before taking the mutable reference.
         let changed = staff.name != name || staff.role != role || staff.skill_paths != skill_paths;
         if changed {
@@ -78,7 +89,12 @@ impl OfficeSnapshot {
             self.log("owner", "update_employee", &employee_id,
                 "Updated employee definition; identity, ownership, lifecycle, work and grants were retained".into());
         }
-        self.last_action = Some(json!({"employeeId":employee_id,"changed":changed}));
+        self.last_action = Some(if adding {
+            json!({"employeeId":employee_id,"changed":changed,
+                   "addedSkillPaths":added,"skillPathCount":skill_path_count})
+        } else {
+            json!({"employeeId":employee_id,"changed":changed})
+        });
         Ok(())
     }
 
@@ -163,6 +179,85 @@ mod tests {
     }
 
     #[test]
+    fn hire_composes_multiple_skills_and_rejects_noncanonical_or_duplicate_references() {
+        let mut s = state();
+        let a = "skills/spatial-3d-production-engineering/SKILL.md";
+        let b = "skills/game-reconstruction-engineering/SKILL.md";
+        let mut command = json!({"action":"hire_employee","companyId":"atlas",
+            "officeId":s.offices[0].id,"name":"Technical artist","role":"Own scene delivery","skillPaths":[a,b]});
+        s.apply(&command).unwrap();
+        let id = s.last_action.as_ref().unwrap()["employeeId"].as_str().unwrap();
+        assert_eq!(s.staff(id).unwrap().skill_paths, vec![a,b]);
+        let count = s.employees.len();
+        for invalid in [json!(null), json!([a,a]), json!([a,"skills/motion//review/SKILL.md"]),
+                         json!([a,"skills/./motion/SKILL.md"]), json!([a,"skills/SKILL.md"])] {
+            command["skillPaths"] = invalid;
+            assert_eq!(s.apply(&command).unwrap_err().code,"INVALID_INPUT");
+            assert_eq!(s.employees.len(),count);
+        }
+        s.validate().unwrap();
+    }
+
+    #[test]
+    fn adding_skills_is_ordered_idempotent_and_preserves_staff_and_legacy_entries() {
+        let mut s = state();
+        let e = hire(&mut s,None);
+        let a = "skills/legacy path/SKILL.md";
+        let b = "skills/team/motion/SKILL.md";
+        let c = "skills/qa/SKILL.md";
+        s.employees.iter_mut().find(|staff|staff.id==e).unwrap().skill_paths = vec![a.into()];
+        s.apply(&json!({"action":"pause_employee","employeeId":e})).unwrap();
+        let before = s.staff(&e).unwrap().clone();
+        let shift = json!({"action":"update_employee","employeeId":e,"addSkillPaths":[b,c]});
+        s.apply(&shift).unwrap();
+        assert_eq!(s.last_action.as_ref().unwrap()["addedSkillPaths"],json!([b,c]));
+        assert_eq!(s.last_action.as_ref().unwrap()["skillPathCount"],3);
+        let after = s.staff(&e).unwrap();
+        assert_eq!(after.skill_paths,vec![a,b,c]);
+        assert_eq!(after.id,before.id);
+        assert_eq!(after.role,before.role);
+        assert_eq!(after.status,before.status);
+        assert_eq!(after.department_id,before.department_id);
+        assert_eq!(after.created_at,before.created_at);
+        let saved = serde_json::to_value(after).unwrap();
+        s.apply(&shift).unwrap();
+        assert_eq!(s.last_action.as_ref().unwrap()["addedSkillPaths"],json!([]));
+        assert_eq!(s.last_action.as_ref().unwrap()["changed"],false);
+        assert_eq!(serde_json::to_value(s.staff(&e).unwrap()).unwrap(),saved);
+        s.validate().unwrap();
+    }
+
+    #[test]
+    fn additive_capacity_and_validation_reject_the_entire_edit() {
+        let mut s = state();
+        let e = hire(&mut s,None);
+        let initial = (0..19).map(|i|format!("skills/s{i}/SKILL.md")).collect::<Vec<_>>();
+        s.apply(&json!({"action":"update_employee","employeeId":e,"skillPaths":initial})).unwrap();
+        let before = serde_json::to_value(s.staff(&e).unwrap()).unwrap();
+        for (patch,code) in [
+            (json!({"addSkillPaths":["skills/s19/SKILL.md","skills/s20/SKILL.md"],"role":"Must not change"}),"CAPACITY"),
+            (json!({"addSkillPaths":["skills/s19/SKILL.md"],"skillPaths":[]}),"INVALID_INPUT"),
+            (json!({"addSkillPaths":["skills/s19/SKILL.md","skills/s19/SKILL.md"]}),"INVALID_INPUT"),
+            (json!({"addSkillPaths":["skills/s19/SKILL.md","skills/../private/SKILL.md"]}),"INVALID_INPUT"),
+            (json!({"addSkillPaths":null}),"INVALID_INPUT"),
+            (json!({"addSkillPaths":[]}),"INVALID_INPUT"),
+        ] {
+            let mut command = patch;
+            command["action"] = json!("update_employee");
+            command["employeeId"] = json!(e);
+            assert_eq!(s.apply(&command).unwrap_err().code,code);
+            assert_eq!(serde_json::to_value(s.staff(&e).unwrap()).unwrap(),before);
+        }
+        s.apply(&json!({"action":"update_employee","employeeId":e,"addSkillPaths":["skills/s0/SKILL.md","skills/s19/SKILL.md"]})).unwrap();
+        assert_eq!(s.staff(&e).unwrap().skill_paths.len(),20);
+        assert_eq!(s.last_action.as_ref().unwrap()["addedSkillPaths"],json!(["skills/s19/SKILL.md"]));
+        s.apply(&json!({"action":"update_employee","employeeId":e,"skillPaths":[]})).unwrap();
+        assert!(s.staff(&e).unwrap().skill_paths.is_empty());
+        s.apply(&json!({"action":"fire_employee","employeeId":e})).unwrap();
+        assert_eq!(s.apply(&json!({"action":"update_employee","employeeId":e,"addSkillPaths":["skills/s0/SKILL.md"]})).unwrap_err().code,"TERMINAL_STATE");
+    }
+
+    #[test]
     fn permanent_assistant_definitions_are_editable_but_ownership_is_fixed() {
         let mut s = state(); let assistants: Vec<_> = s.employees.iter().filter(|e| e.kind == "assistant").map(|e| e.id.clone()).collect();
         for e in assistants {
@@ -205,13 +300,15 @@ mod tests {
         let authority = grant(&mut s, &manager, json!({"kind":"department","id":d}));
         let delegated = |command: Value| json!({"action":"apply_employee_command","employeeId":manager,"command":command});
         s.apply(&delegated(json!({"action":"update_employee","employeeId":e,"role":"Reviewed backend"}))).unwrap();
+        s.apply(&delegated(json!({"action":"update_employee","employeeId":e,"addSkillPaths":["skills/backend-review/SKILL.md"]}))).unwrap();
+        assert_eq!(s.staff(&e).unwrap().skill_paths,vec!["skills/backend-review/SKILL.md"]);
         s.apply(&delegated(json!({"action":"rename_department","departmentId":d,"name":"Backend and pipelines"}))).unwrap();
-        for command in [json!({"action":"update_employee","employeeId":other,"role":"Outside"}),
+        for command in [json!({"action":"update_employee","employeeId":other,"addSkillPaths":["skills/backend-review/SKILL.md"]}),
             json!({"action":"update_employee","employeeId":"donna","role":"Outside"}),
             json!({"action":"rename_office","officeId":s.offices[0].id,"name":"Outside"})]
         { assert_eq!(s.apply(&delegated(command)).unwrap_err().code,"AUTHORITY_DENIED"); }
         s.apply(&json!({"action":"revoke_authority","grantId":authority,"reason":"End test delegation"})).unwrap();
-        assert_eq!(s.apply(&delegated(json!({"action":"update_employee","employeeId":e,"name":"Denied"}))).unwrap_err().code,"AUTHORITY_DENIED");
+        assert_eq!(s.apply(&delegated(json!({"action":"update_employee","employeeId":e,"addSkillPaths":["skills/denied/SKILL.md"]}))).unwrap_err().code,"AUTHORITY_DENIED");
         s.validate().unwrap();
     }
 
@@ -234,7 +331,7 @@ mod tests {
     #[test]
     fn remote_management_edits_replay_once_and_reject_conflicting_payloads() {
         let mut s = state(); let e = hire(&mut s,None);
-        let commands = [json!({"action":"update_employee","employeeId":e,"role":"Backend owner"}),
+        let commands = [json!({"action":"update_employee","employeeId":e,"role":"Backend owner","addSkillPaths":["skills/backend-owner/SKILL.md"]}),
             json!({"action":"rename_department","departmentId":s.departments[0].id,"name":"Backend"}),
             json!({"action":"rename_office","officeId":s.offices[0].id,"name":"Delivery"})];
         for (index, command) in commands.into_iter().enumerate() {
@@ -247,7 +344,9 @@ mod tests {
             assert_eq!(restored.apply(&mismatch).unwrap_err().code,"REMOTE_RECEIPT_MISMATCH");
             s = restored;
         }
-        assert_eq!(s.remote_receipts.len(),3); s.validate().unwrap();
+        assert_eq!(s.remote_receipts.len(),3);
+        assert_eq!(s.staff(&e).unwrap().skill_paths,vec!["skills/backend-owner/SKILL.md"]);
+        s.validate().unwrap();
     }
 
     #[test]

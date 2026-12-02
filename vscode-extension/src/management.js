@@ -4,7 +4,7 @@
 // responsible for effective grants, lifecycle, limits, and durable writes.
 const OPERATIONS = Object.freeze([
   ['hire_employee', 'Add a permanent employee definition'],
-  ['update_employee', 'Edit an employee name, role, or skills'],
+  ['update_employee', 'Edit an employee or add skills'],
   ['fire_employee', 'Retire a specialist and retain its history'],
   ['create_office', 'Add an office'],
   ['rename_office', 'Rename an office'],
@@ -23,6 +23,12 @@ function skillPaths(value) {
   const values = list(value);
   if (!Array.isArray(value) || new Set(values).size !== values.length || values.length > 20 || values.some(path => typeof path !== 'string' || !/^skills\/[a-zA-Z0-9_-]+\/SKILL\.md$/.test(path))) throw new Error('Choose at most 20 repository skill paths, such as skills/agent-research-director/SKILL.md.');
   return [...new Set(values)];
+}
+function appendSkillPaths(value, existing) {
+  const paths = skillPaths(value);
+  if (!paths.length) throw new Error('Choose at least one skill to add.');
+  if (new Set([...list(existing), ...paths]).size > 20) throw new Error('An employee can have at most 20 total skills.');
+  return paths;
 }
 function scopeRecords(snapshot, companyId) {
   const company = list(snapshot?.companies).find(row => row.id === companyId);
@@ -90,7 +96,9 @@ function managementCommand(snapshot, companyId, input) {
     if (action === 'update_employee') {
       if (input.name !== undefined) result.name = text(input.name, 'Employee name', 150);
       if (input.role !== undefined) result.role = text(input.role, 'Role definition', 200);
+      if (input.skillPaths !== undefined && input.addSkillPaths !== undefined) throw new Error('Choose to add or replace skills, not both.');
       if (input.skillPaths !== undefined) result.skillPaths = skillPaths(input.skillPaths);
+      if (input.addSkillPaths !== undefined) result.addSkillPaths = appendSkillPaths(input.addSkillPaths, member.skillPaths);
       if (Object.keys(result).length === 2) throw new Error('Choose a name, role, or skills change.');
     }
     return result;
@@ -122,4 +130,4 @@ function ownershipSummary(snapshot, companyId, at = Date.now()) {
   });
 }
 
-module.exports = { OPERATIONS, scopeRecords, managementCommand, ownershipSummary };
+module.exports = { OPERATIONS, scopeRecords, managementCommand, ownershipSummary, skillPaths, appendSkillPaths };

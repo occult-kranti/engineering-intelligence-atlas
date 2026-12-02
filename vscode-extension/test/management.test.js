@@ -57,3 +57,21 @@ test('ownership inspection finds missing and foreign assistants without converti
   assert.equal(ownershipSummary(snapshot,'a',now).find(row=>row.id==='oa').validOwner,false);
   assert.equal(rows.find(row=>row.id==='oa2').validOwner,false);
 });
+
+test('hire preserves ordered multi-skill assignments and append never replaces or reads back other skills',()=>{
+  const snapshot=fixture(), a='skills/safety/SKILL.md', b='skills/blender-scene-production/SKILL.md', c='skills/game-reconstruction-engineering/SKILL.md';
+  const member=snapshot.employees.find(row=>row.id==='ea');
+  member.skillPaths=[a];
+  const before=JSON.stringify(snapshot);
+  assert.deepEqual(managementCommand(snapshot,'a',{action:'hire_employee',officeId:'oa',name:'Generalist',role:'Build and verify',skillPaths:[c,b,a]}).skillPaths,[c,b,a]);
+  assert.deepEqual(managementCommand(snapshot,'a',{action:'update_employee',employeeId:'ea',addSkillPaths:[c,b]}),
+    {action:'update_employee',employeeId:'ea',addSkillPaths:[c,b]});
+  assert.deepEqual(managementCommand(snapshot,'a',{action:'update_employee',employeeId:'ea',skillPaths:[]}),
+    {action:'update_employee',employeeId:'ea',skillPaths:[]});
+  for(const request of [{addSkillPaths:[]},{addSkillPaths:[a,a]},{addSkillPaths:['../../danger/SKILL.md']},{addSkillPaths:[b],skillPaths:[]}])
+    assert.throws(()=>managementCommand(snapshot,'a',{action:'update_employee',employeeId:'ea',...request}));
+  assert.equal(JSON.stringify(snapshot),before);
+  member.skillPaths=Array.from({length:20},(_,i)=>`skills/k-${i}/SKILL.md`);
+  assert.throws(()=>managementCommand(snapshot,'a',{action:'update_employee',employeeId:'ea',addSkillPaths:[b]}),/20 total/);
+  assert.deepEqual(managementCommand(snapshot,'a',{action:'update_employee',employeeId:'ea',addSkillPaths:[member.skillPaths[0]]}).addSkillPaths,[member.skillPaths[0]]);
+});

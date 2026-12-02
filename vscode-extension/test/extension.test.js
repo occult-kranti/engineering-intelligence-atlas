@@ -20,6 +20,7 @@ function harness(options={}) {
     async chatHistory(company){calls.push(['history',company]);return options.history?options.history(company):{messages:[]};}
     async chat(company,content,id){calls.push(['chat',company,content,id]);return options.chat?options.chat(company,content,id):{reply:'Synthetic reply'};}
     async command(command){calls.push(['command',command]);return {queued:true};}
+    async skillCatalog(){calls.push(['skillCatalog']);return options.skills?options.skills():null;}
     async creative(operation,input){calls.push(['creative',operation,input]);return options.creative?options.creative(operation,input):operation==='snapshot'?creativeInventory(input.companyId):{ok:true,accepted:true,job:{id:'creative-1',companyId:input.companyId,employeeId:'ea',projectId:'project',operation:'blender.inspect',status:'queued',outputs:[]}};}
     static async connectRuntime(url,token){calls.push(['connectRuntime',url]);return options.connectRuntime?options.connectRuntime(url,token):{kind:'runtime',url,controlToken:token};}
   }
@@ -134,4 +135,38 @@ test('duplicate creative starts and late job responses cannot cross company stat
   assert.equal(h.documents.length,0);
   assert.equal(h.messages.some(message=>message.type==='notice'&&message.message.includes('creative-1')),false);
   assert.match(h.messages.find(message=>message.type==='error').message,/Wait for the current/);
+});
+const selectedSkillPaths=['skills/blender-scene-production/SKILL.md','skills/game-reconstruction-engineering/SKILL.md'];
+const skillRows=selectedSkillPaths.map(path=>({path,name:path.split('/')[1],sha256:'a'.repeat(64)}));
+const cloneCommands=h=>JSON.parse(JSON.stringify(h.calls.filter(call=>call[0]==='command').map(call=>call[1])));
+const hirePicker=(rows,options,select)=>options.canPickMany?select(rows):rows.find(row=>row.action==='hire_employee'||row.record?.id==='oa'||row.record?.id===null);
+
+test('hire chooses multiple runtime catalog skills and never dispatches when the picker is cancelled',async()=>{
+  for(const cancel of [false,true]) {
+    let sawPicker=false;
+    const h=harness({connection:runtimeConnection,skills:()=>skillRows,
+      pick:async(rows, options)=>hirePicker(rows,options,available=>{sawPicker=true;assert.equal(options.title,'Choose skills for the initial role');return cancel?undefined:[available[1],available[0]];}),
+      input:async options=>options.title.startsWith('Permanent')?'Scene artist':'Scene design and engine handoff'});
+    await flush();await h.registered.get('atlas.manageTeam')();
+    assert.equal(sawPicker,true);
+    assert.deepEqual(cloneCommands(h),cancel?[]:[{action:'hire_employee',companyId:'a',officeId:'oa',departmentId:null,name:'Scene artist',role:'Scene design and engine handoff',skillPaths:[...selectedSkillPaths].reverse()}]);
+  }
+});
+test('add skills only sends additive paths and excludes current assignments from the picker',async()=>{
+  const initial=snapshot();
+  initial.employees.find(row=>row.id==='ea').skillPaths=[selectedSkillPaths[0]];
+  const h=harness({connection:runtimeConnection,snapshot:()=>({snapshot:initial,revision:7}),skills:()=>skillRows,
+    pick:async(rows,options)=>{
+      if(options.canPickMany){assert.deepEqual(Array.from(rows,row=>row.path),[selectedSkillPaths[1]]);return rows;}
+      return rows.find(row=>row.action==='update_employee'||row.record?.id==='ea'||row.key==='addSkillPaths');
+    }});
+  await flush();await h.registered.get('atlas.manageTeam')();
+  assert.deepEqual(cloneCommands(h),[{action:'update_employee',employeeId:'ea',addSkillPaths:[selectedSkillPaths[1]]}]);
+  assert.deepEqual(initial.employees.find(row=>row.id==='ea').skillPaths,[selectedSkillPaths[0]]);
+});
+test('legacy connections explicitly accept literal ordered skill paths for initial hiring',async()=>{
+  const h=harness({pick:async(rows,options)=>hirePicker(rows,options,()=>assert.fail('No catalog on legacy connection')),
+    input:async options=>options.title.startsWith('Permanent')?'Artist':options.title.startsWith('Role')?'Blender and QA':selectedSkillPaths.join(', ')});
+  await flush();await h.registered.get('atlas.manageTeam')();
+  assert.deepEqual(cloneCommands(h),[{action:'hire_employee',companyId:'a',officeId:'oa',departmentId:null,name:'Artist',role:'Blender and QA',skillPaths:selectedSkillPaths}]);
 });

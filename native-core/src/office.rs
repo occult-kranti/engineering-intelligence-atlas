@@ -92,6 +92,26 @@ fn strings(p: &Value, key: &str, max: usize) -> Result<Vec<String>> {
         _ => Err(fail("INVALID_INPUT", format!("Invalid {key}"))),
     }
 }
+const MAX_EMPLOYEE_SKILLS: usize = 20;
+
+fn employee_skill_paths(p: &Value, key: &str) -> Result<Vec<String>> {
+    if p.get(key).is_some_and(|value| !value.is_array()) {
+        return Err(fail("INVALID_INPUT", format!("{key} must be an array")));
+    }
+    let paths = strings(p, key, MAX_EMPLOYEE_SKILLS)?;
+    let mut seen = HashSet::new();
+    if paths.iter().any(|path| {
+        let between = path.strip_prefix("skills/").and_then(|s| s.strip_suffix("/SKILL.md"));
+        !between.is_some_and(|s| s.split('/').all(|segment| {
+            !segment.is_empty() && segment != "." && segment != ".."
+                && segment.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+        })) || !seen.insert(path.as_str())
+    }) {
+        return Err(fail("INVALID_INPUT", format!("{key} must contain distinct canonical skills/.../SKILL.md references")));
+    }
+    Ok(paths)
+}
+
 fn boolean(p: &Value, key: &str, default: bool) -> Result<bool> {
     match p.get(key) {
         None => Ok(default),
@@ -1374,7 +1394,7 @@ impl OfficeSnapshot {
                     &string(p, "name", 150)?,
                     &string(p, "role", 200)?,
                     "specialist",
-                    strings(p, "skillPaths", 20)?,
+                    employee_skill_paths(p, "skillPaths")?,
                     None,
                 )?;
                 self.log(
