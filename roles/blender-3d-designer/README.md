@@ -34,3 +34,9 @@ For heritage assets, use the [captured-places library](../../projects/architectu
 ## Game-art learning and production references
 
 Use the [game-development research plan](../../projects/game-development-research/README.md) to choose a bounded drawing, Blender asset, procedural geometry, animation, engine-import or rendering task. The [art guide](../../projects/game-development-research/ART_FUNDAMENTALS.md) and [pipeline matrix](../../projects/game-development-research/PIPELINE_AND_RENDERING.md) record verified creator links, access conditions and corrected claims. Hand off an original artifact with source rights, exact versions, import settings and measured acceptance; a tutorial link is not a completed lesson, installed tool or performance result.
+
+## Editable scene production
+
+Use [Blender Scene Production](../../skills/blender-scene-production/SKILL.md) for a shot brief, versioned procedural blockout, editable motion and a measured preview. The Creative VPS graphics artist and the 3D Game Studio world artist receive the skill through their company kits. For an already configured workspace, preview the relevant kit before applying; existing employee skills are preserved. Package publication does not alter a live company.
+
+Run the reviewed starter locally in a fresh directory using the skill checklist. Hand the resulting reviewed scene to Daftar's [Creative Tools](../../integrations/creative-tools/README.md) for its existing inspect, render or GLB export actions. This skill does not add arbitrary Python execution to Donna or enable a live Blender bridge.
