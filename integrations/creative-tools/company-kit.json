@@ -13,7 +13,7 @@
     ],
     "employees": [
       {"key": "graphics-lead", "name": "Graphics production lead", "role": "Graphics pipeline and production lead", "departmentKey": "graphics", "skillPaths": ["skills/spatial-3d-production-engineering/SKILL.md"]},
-      {"key": "blender-artist", "name": "Blender technical artist", "role": "Blender scene, render and asset export engineer", "departmentKey": "graphics", "skillPaths": ["skills/spatial-3d-production-engineering/SKILL.md"]},
+      {"key": "blender-artist", "name": "Blender technical artist", "role": "Blender scene, render and asset export engineer", "departmentKey": "graphics", "skillPaths": ["skills/spatial-3d-production-engineering/SKILL.md", "skills/blender-scene-production/SKILL.md"]},
       {"key": "unreal-engineer", "name": "Unreal gameplay engineer", "role": "Unreal project and gameplay tools engineer", "departmentKey": "game-engineering", "skillPaths": ["skills/game-reconstruction-engineering/SKILL.md", "skills/spatial-3d-production-engineering/SKILL.md"]},
       {"key": "asset-interoperability", "name": "Asset interoperability engineer", "role": "Authorized graphics format interoperability engineer", "departmentKey": "graphics", "skillPaths": ["skills/defensive-reverse-engineering/SKILL.md", "skills/spatial-3d-production-engineering/SKILL.md"]},
       {"key": "creative-qa", "name": "Creative QA engineer", "role": "Game asset and graphics validation engineer", "departmentKey": "creative-qa", "skillPaths": ["skills/game-reconstruction-engineering/SKILL.md"]}

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createNativeCall, createToolHandler } from '../tools/atlas-mcp.mjs';
 import { validateCompanyKits, planCompanyKits, applyCompanyKits, kitEntityId, bindingUri } from './apply-company-kits.mjs';
+import { creativeCompanyPlan } from '../integrations/creative-tools/setup-company.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const binary = path.join(repoRoot, 'desktop-shell/native', process.platform === 'win32' ? 'atlas-core.exe' : 'atlas-core');
@@ -45,6 +46,22 @@ test('public catalog and private source ceilings are validated in full before co
   const unknown = smallPlan(); unknown.companies[0].credentials = { token: 'anything' }; assert.throws(() => validateCompanyKits(unknown), /unsupported field/);
   const stolenUri = smallPlan(); stolenUri.companies[0].knowledge[0].artifactUri = 'daftar-kit://impersonation'; assert.throws(() => validateCompanyKits(stolenUri), /impersonate/);
   const wrongOffice = smallPlan(); wrongOffice.companies[0].office.name = 'Second office'; assert.throws(() => validateCompanyKits(wrongOffice), /native Main office/);
+});
+
+test('Blender scene production resolves in both creative and game-art company kits', () => {
+  const skill = 'skills/blender-scene-production/SKILL.md';
+  const bytes = fs.readFileSync(path.join(repoRoot, skill));
+  const briefs = JSON.parse(fs.readFileSync(path.join(repoRoot, 'company/skill-briefs.json'), 'utf8'));
+  const brief = briefs.find(row => row.path === skill);
+  assert.equal(brief.sha256, hash(bytes));
+  assert.equal(brief.body, bytes.toString('utf8'));
+  const creative = creativeCompanyPlan({ companies: [{ id: 'fixture-studio', name: 'Fixture studio' }] }, 'fixture-studio');
+  const artist = creative.companies[0].employees.find(row => row.key === 'blender-artist');
+  assert.ok(artist.skillPaths.includes(skill));
+  assert.ok(artist.skillPaths.includes('skills/spatial-3d-production-engineering/SKILL.md'));
+  assert.equal(creative.companies[0].employees.filter(row => row.skillPaths.includes(skill)).length, 1);
+  const world = catalog.companies.find(row => row.key === 'threejs-game-studio').employees.find(row => row.key === 'world');
+  assert.ok(world.skillPaths.includes(skill));
 });
 
 test('real native catalog installs company topology, scoped shared work, boards and no running jobs', async t => {

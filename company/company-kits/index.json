@@ -910,6 +910,7 @@
           "skillPaths": [
             "skills/game-reconstruction-engineering/SKILL.md",
             "skills/spatial-3d-production-engineering/SKILL.md",
+            "skills/blender-scene-production/SKILL.md",
             "skills/architecture-and-built-heritage-research/SKILL.md",
             "skills/computational-geometry-engineering/SKILL.md"
           ]

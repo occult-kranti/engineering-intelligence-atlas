@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blender Scene Production"
+  short_description: "Build editable Blender scenes, previs, and exports"
+  default_prompt: "Use $blender-scene-production to plan and build an editable Blender scene."
