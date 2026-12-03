@@ -7066,7 +7066,8 @@
       "kind": "documentation",
       "skillIds": [
         "game-reconstruction-engineering",
-        "spatial-3d-production-engineering"
+        "spatial-3d-production-engineering",
+        "blender-scene-production"
       ],
       "review": {
         "status": "reference-only",
@@ -12636,6 +12637,17 @@
         "skills/olympus-project-archive/SKILL.md",
         "skills/olympus-project-archive/references/source-pins.json",
         "company/role-library/research-skill-map.json"
+      ]
+    },
+    {
+      "skill": "blender-scene-production",
+      "roleKeys": [],
+      "purpose": "Route editable Blender scene construction, preview and handoff work to the official manual and local production checklist.",
+      "resourceIds": [
+        "resource-85b37b9e8d4592f6"
+      ],
+      "localReferences": [
+        "skills/blender-scene-production/references/production.md"
       ]
     }
   ]
