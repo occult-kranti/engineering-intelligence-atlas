@@ -247,7 +247,7 @@ test('real native prompt adds reviewed metadata, flags source directives and has
   assert.deepEqual(job.allowedTools, []); assert.equal(calls.length, 0);
 });
 
-test('worker uses employee skill priority for two bodies and routes all verified assignments', async t => {
+test('worker preserves primary priority, uses remaining budget for relevant skills, and routes all assignments', async t => {
   const OfficeWorker = await loadWorker(), seed = temp(t); write(seed, catalog);
   const worker = new OfficeWorker({ seedDir: seed, artifactRoot: path.join(seed, 'artifacts'),
     snapshot: async () => { throw new Error('No runtime reads'); }, command: async () => { throw new Error('No native writes'); },
@@ -260,14 +260,39 @@ test('worker uses employee skill priority for two bodies and routes all verified
   const employee = { id: 'fixture-employee', name: 'Fixture', role: 'Researcher', kind: 'specialist', assignmentKey: null, skillPaths: briefs.map(b => b.path) };
   const job = { id: 'priority-job', companyId: 'company-a', employeeId: employee.id, goal: 'Knowledge graph memory and game physics', allowedTools: [], dependencies: [], knowledgeTransferIds: [], provider: 'anthropic', model: 'fixture', promptVersion: 'test', limits: { maxTokens: 32000, maxUsd: 1, maxMinutes: 1 } };
   const snapshot = { employees: [employee], jobs: [], knowledge: [], portfolio: { transfers: [] } };
+  const small = worker.prompts(job, snapshot);
+  for (const i of [0, 1, 2]) assert.match(small.system, new RegExp(`VERIFIED_SKILL_BODY_${i}`));
+  assert.ok(small.system.indexOf('VERIFIED_SKILL_BODY_0') < small.system.indexOf('VERIFIED_SKILL_BODY_1'));
+  assert.match(small.prompt, /"matchedSkillCount":3/);
+
+  job.limits.maxTokens = 50000; // Exercise the skill-body cap, not the surrounding prompt size.
+  const fat = briefs.map(b => {
+    const body = b.body.padEnd(11000, 'x');
+    return { ...b, body, sha256: digest(body) };
+  });
+  fs.writeFileSync(path.join(seed, 'skill-briefs.json'), JSON.stringify([...fat].reverse()));
+  job.goal = 'Graph memory';
   const first = worker.prompts(job, snapshot);
-  assert.ok(first.system.indexOf('VERIFIED_SKILL_BODY_0') < first.system.indexOf('VERIFIED_SKILL_BODY_1'));
-  assert.doesNotMatch(first.system, /VERIFIED_SKILL_BODY_2/);
+  assert.match(first.system, /VERIFIED_SKILL_BODY_0/);
+  assert.match(first.system, /VERIFIED_SKILL_BODY_2/);
+  assert.ok(first.system.indexOf('VERIFIED_SKILL_BODY_0') < first.system.indexOf('VERIFIED_SKILL_BODY_2'));
+  assert.doesNotMatch(first.system, /VERIFIED_SKILL_BODY_1/);
   assert.match(first.prompt, /"matchedSkillCount":3/);
+
+  job.goal = 'Game reconstruction';
+  const differentGoal = worker.prompts(job, snapshot);
+  assert.match(differentGoal.system, /VERIFIED_SKILL_BODY_1/);
+  assert.doesNotMatch(differentGoal.system, /VERIFIED_SKILL_BODY_2/);
+  assert.notEqual(differentGoal.contextHash, first.contextHash);
+  assert.match(differentGoal.prompt, /"matchedSkillCount":3/);
+
   employee.skillPaths = [briefs[2].path, briefs[0].path, briefs[1].path];
   const reprioritized = worker.prompts(job, snapshot);
-  assert.ok(reprioritized.system.indexOf('VERIFIED_SKILL_BODY_2') < reprioritized.system.indexOf('VERIFIED_SKILL_BODY_0'));
-  assert.doesNotMatch(reprioritized.system, /VERIFIED_SKILL_BODY_1/); assert.notEqual(reprioritized.contextHash, first.contextHash);
+  assert.match(reprioritized.system, /VERIFIED_SKILL_BODY_2/);
+  assert.match(reprioritized.system, /VERIFIED_SKILL_BODY_1/);
+  assert.ok(reprioritized.system.indexOf('VERIFIED_SKILL_BODY_2') < reprioritized.system.indexOf('VERIFIED_SKILL_BODY_1'));
+  assert.doesNotMatch(reprioritized.system, /VERIFIED_SKILL_BODY_0/);
+  assert.notEqual(reprioritized.contextHash, differentGoal.contextHash);
   assert.match(reprioritized.prompt, /"matchedSkillCount":3/);
   // A digest mismatch and a duplicate valid path must not win by file order.
   fs.writeFileSync(path.join(seed, 'skill-briefs.json'), JSON.stringify([briefs[0], briefs[0], { ...briefs[2], body: 'TAMPERED_SKILL' }, briefs[1]]));
