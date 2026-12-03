@@ -33,6 +33,28 @@ function fixture(options:{jobs?:OfficeJob[];generate?:OfficeWorkerOptions['gener
 }
 afterEach(()=>{for(const w of workers.splice(0))w.stop();vi.useRealTimers();for(const root of roots.splice(0))fs.rmSync(root,{recursive:true,force:true});});
 describe('OfficeWorker accounting and dispatch',()=>{
+ it('passes ordered, verified role skills and a later project skill to the actual dispatcher prompt', async () => {
+  const f=fixture({jobs:[]});
+  const make=(name:string,body:string)=>({name,path:`skills/${name}/SKILL.md`,body,sha256:crypto.createHash('sha256').update(body).digest('hex')});
+  const primary=make('primary-role','Primary role fixture body');
+  const initial=make('game-art','Game art fixture body');
+  const later=make('blender-scene-production','Later Blender fixture body');
+  const tampered={...make('bogus','Expected content'),body:'UNTRUSTED TAMPERED CONTENT'};
+  fs.writeFileSync(path.join(f.seedDir,'skill-briefs.json'),JSON.stringify([tampered,later,initial,primary]));
+  f.state.employees[0]!.skillPaths=[primary.path, initial.path];
+  f.state.jobs.push(job({goal:'Build a playable scene',limits:{maxTokens:32000,maxUsd:1,maxMinutes:5}}));
+  await f.worker.runOnce();
+  expect(f.generate.mock.calls[0]?.[0].system).not.toContain(later.body);
+  f.state.employees[0]!.skillPaths.push(later.path,tampered.path);
+  f.state.jobs.push(job({goal:'Blender scene production',limits:{maxTokens:32000,maxUsd:1,maxMinutes:5}}));
+  await f.worker.runOnce();
+  const input=f.generate.mock.calls[1]?.[0].system ?? '';
+  expect(input).toContain(later.body);
+  expect(input).toContain(initial.body);
+  expect(input.indexOf(primary.body)).toBeLessThan(input.indexOf(later.body));
+  expect(input).not.toContain(tampered.body);
+  expect(input).toContain('Unavailable assignments: 1');
+ });
  it('validates the exact model route before cache admission and reservation',async()=>{const f=fixture({cache:true,validateJob:async()=>{throw new Error('Selected local model digest changed');}});await f.worker.runOnce();expect(f.generate).not.toHaveBeenCalled();expect(f.calls.some(c=>['get_cache','reserve_job'].includes(c.action))).toBe(false);expect(f.state.jobs[0]?.usage.costUsd).toBe(0);expect(f.worker.status().lastError).toContain('digest changed');});
  it('revalidates after reservation and settles zero when the model assignment is revoked',async()=>{let calls=0;const f=fixture({validateJob:async()=>{calls++;if(calls===2)throw new Error('Model assignment revoked');}});await f.worker.runOnce();expect(calls).toBe(2);expect(f.calls.some(c=>c.action==='reserve_job')).toBe(true);expect(f.generate).not.toHaveBeenCalled();expect(f.state.jobs[0]).toMatchObject({costStatus:'observed',usage:{inputTokens:0,outputTokens:0,costUsd:0}});});
  it('passes internal job scope to the adapter without changing the reserved model',async()=>{const validateJob=vi.fn(async()=>{});const f=fixture({validateJob});await f.worker.runOnce();expect(validateJob).toHaveBeenCalledTimes(2);const [request,scope]=f.generate.mock.calls[0]!;expect(scope?.companyId).toBe('company-a');expect(scope?.employeeId).toBe('donna');expect(request.model).toBe(scope?.model);expect(f.state.jobs[0]?.status).toBe('completed');});

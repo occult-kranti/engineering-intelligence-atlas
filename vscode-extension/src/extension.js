@@ -2,7 +2,7 @@
 const vscode = require('vscode');
 const crypto = require('node:crypto');
 const { AtlasClient, origin, studioUrl } = require('./client');
-const { OPERATIONS, scopeRecords, managementCommand, ownershipSummary } = require('./management');
+const { OPERATIONS, scopeRecords, managementCommand, ownershipSummary, skillPaths, appendSkillPaths } = require('./management');
 const {askCreativeAction,inventoryText} = require('./creative');
 const SECRET_KEY = 'atlas.office.connection.v1';
 const GUIDE = 'https://github.com/occult-kranti/engineering-intelligence-atlas/blob/main/project/EDITOR_AND_CLOUD.md';
@@ -119,7 +119,7 @@ function activate(context) {
       if(!['software','design','research','data'].includes(data.focus))throw new Error('Choose a supported panel focus.');
       action={action:'convene_panel',companyId,scope:{kind:'company',id:companyId},title:data.task.slice(0,160),task:data.task,focus:data.focus,maxRounds:1,maxUsd:2,maxTokens:60000,maxMinutes:10};
     } else if(data.type==='manageTeam') {
-      const input=await askManagement(snapshot,companyId);
+      const input=await askManagement(snapshot,companyId,()=>c.skillCatalog());
       if(!input)return;
       action=managementCommand(snapshot,companyId,input);
     } else throw new Error('Unsupported editor action.');
@@ -230,7 +230,33 @@ function activate(context) {
   const timer=setInterval(()=>{if(view?.visible&&connection)void refresh();},30000);
   context.subscriptions.push({dispose(){clearInterval(timer);connection=null;}});
 }
-async function askManagement(snapshot, companyId) {
+async function chooseSkills(loadCatalog, {existing=[], append=false}={}) {
+  const catalog = await loadCatalog();
+  const title = append ? 'Add skills without replacing existing skills' : 'Choose skills for the initial role';
+  const parse = raw => raw.trim() ? raw.split(',').map(value=>value.trim()) : [];
+  const validate = paths => append ? appendSkillPaths(paths, existing) : skillPaths(paths);
+  if (catalog === null) {
+    const raw = await vscode.window.showInputBox({title, ignoreFocusOut:true,
+      prompt: `Skill catalog unavailable on this connection. Enter reviewed repository skill paths in order, separated by commas${append ? '.' : ', or leave blank.'}`,
+      validateInput: value => { try { validate(parse(value)); } catch (error) { return error.message; } }});
+    return raw === undefined ? undefined : validate(parse(raw));
+  }
+  const rows = catalog.filter(skill => !append || !existing.includes(skill.path))
+    .map(skill => ({label:skill.name, description:skill.path, path:skill.path}));
+  if (!rows.length) {
+    if (append) void vscode.window.showInformationMessage('No unassigned skills are available in this runtime catalog.');
+    return append ? undefined : [];
+  }
+  const selection = await vscode.window.showQuickPick(rows, {title, canPickMany:true, ignoreFocusOut:true,
+    placeHolder: append ? 'Select skills to append to the employee’s current list' : 'Select one or more skills, or confirm an empty list'});
+  if (selection === undefined) return undefined;
+  // Accept only the catalog rows shown in this picker, in the editor's selected order.
+  const available = new Set(rows.map(row => row.path));
+  if (!Array.isArray(selection) || selection.some(row => !available.has(row?.path))) throw new Error('Select skills from the current catalog.');
+  if (append && !selection.length) return undefined;
+  return validate(selection.map(row => row.path));
+}
+async function askManagement(snapshot, companyId, loadCatalog) {
   const records=scopeRecords(snapshot,companyId);
   const choose=async(rows,title)=>vscode.window.showQuickPick(rows.map(row=>({label:row.name,description:row.role||row.status,record:row})),{title,ignoreFocusOut:true});
   const prompt=async(title,value='',maximum=150)=>vscode.window.showInputBox({title,value,ignoreFocusOut:true,validateInput:value=>!value.trim()||Buffer.byteLength(value.trim())>maximum?'Enter nonempty text within '+maximum+' bytes.':undefined});
@@ -244,7 +270,9 @@ async function askManagement(snapshot, companyId) {
     const target=await choose([{id:null,name:'Office staff'},...records.departments.filter(row=>row.officeId===office.id)],'Choose an employee department');if(!target)return;
     const name=await prompt('Permanent employee name');if(name===undefined)return;
     const role=await prompt('Role definition (responsibility, not access permissions)','',200);if(role===undefined)return;
-    return {action,companyId,officeId:office.id,departmentId:target.record.id,name,role,skillPaths:[]};
+    const paths=await chooseSkills(loadCatalog);
+    if(paths===undefined)return;
+    return {action,companyId,officeId:office.id,departmentId:target.record.id,name,role,skillPaths:paths};
   }
   if(['update_employee','fire_employee'].includes(action)) {
     const people=records.employees.filter(row=>row.status!=='fired'&&(action!=='fire_employee'||row.kind==='specialist'&&row.id!=='donna'));
@@ -253,9 +281,13 @@ async function askManagement(snapshot, companyId) {
       const confirmed=await vscode.window.showWarningMessage(`Retire ${person.name}? Work is cancelled and history is retained. A retired definition cannot be resumed.`,{modal:true},'Retire specialist');
       return confirmed==='Retire specialist'?{action,employeeId:person.id}:undefined;
     }
-    const field=await vscode.window.showQuickPick([{label:'Name',key:'name'},{label:'Role definition',key:'role'},{label:'Repository skill paths',key:'skillPaths'}],{title:`Edit ${person.name}`,ignoreFocusOut:true});if(!field)return;
+    const field=await vscode.window.showQuickPick([{label:'Name',key:'name'},{label:'Role definition',key:'role'},{label:'Add skills',key:'addSkillPaths'},{label:'Replace or reorder all skill paths',key:'skillPaths'}],{title:`Edit ${person.name}`,ignoreFocusOut:true});if(!field)return;
+    if(field.key==='addSkillPaths') {
+      const paths=await chooseSkills(loadCatalog,{existing:person.skillPaths||[],append:true});
+      return paths===undefined?undefined:{action,employeeId:person.id,addSkillPaths:paths};
+    }
     if(field.key==='skillPaths') {
-      const raw=await vscode.window.showInputBox({title:'Skill paths, separated by commas; blank removes skill bindings',value:(person.skillPaths||[]).join(', '),ignoreFocusOut:true});
+      const raw=await vscode.window.showInputBox({title:'Replace all skill paths (blank removes every skill binding)',value:(person.skillPaths||[]).join(', '),ignoreFocusOut:true});
       return raw===undefined?undefined:{action,employeeId:person.id,skillPaths:raw.trim()?raw.split(',').map(value=>value.trim()):[]};
     }
     const value=await prompt(field.label,person[field.key],field.key==='role'?200:150);return value===undefined?undefined:{action,employeeId:person.id,[field.key]:value};

@@ -135,6 +135,29 @@ test('upgraded kits append missing skills once and preserve custom priority, pau
   assert.equal(again.receipt.mutations, 0); assert.deepEqual(again.receipt.updated, { employeeDefinitions: 0, skillReferencesAdded: 0 });
 });
 
+test('kit skill update does not overwrite an intervening owner addition', async t => {
+  const f = await fixture(t), plan = smallPlan();
+  const installed = await applyCompanyKits(plan, { snapshot: f.snapshot, command: f.command });
+  const employeeId = installed.receipt.companies[0].employeeIds[1];
+  const upgraded = structuredClone(plan);
+  const addedByKit = 'skills/graph-memory-research/SKILL.md';
+  const addedByOwner = 'skills/owner-review/SKILL.md';
+  upgraded.companies[0].employees[1].skillPaths.push(addedByKit);
+  let raced = false;
+  const result = await applyCompanyKits(upgraded, { snapshot: f.snapshot, command: async (action, payload) => {
+    if (action === 'update_employee') {
+      assert.deepEqual(payload, { employeeId, addSkillPaths: [addedByKit] });
+      assert.equal(raced, false); raced = true;
+      await f.command(action, { employeeId, addSkillPaths: [addedByOwner] });
+    }
+    return f.command(action, payload);
+  } });
+  assert.equal(raced, true);
+  assert.deepEqual(result.snapshot.employees.find(e => e.id === employeeId).skillPaths,
+    ['skills/agent-research-director/SKILL.md', addedByOwner, addedByKit]);
+  assert.equal(result.receipt.updated.skillReferencesAdded, 1);
+});
+
 test('skill capacity and fired kit employees fail complete preflight before any writes', async t => {
   const f = await fixture(t), plan = smallPlan();
   const installed = await applyCompanyKits(plan, { snapshot: f.snapshot, command: f.command });

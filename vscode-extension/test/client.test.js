@@ -159,3 +159,31 @@ test('creative receipts bind exact request identity and tool set even within the
   const input={id:'assign',companyId:'a',employeeId:'e',projectId:'p',toolIds:['blender']};
   for(const toolIds of [[],['blender','unreal'],['blender','blender'],['unreal']])await assert.rejects(new AtlasClient(runtime,async()=>json({ok:true,assignment:{...input,toolIds}})).creative('assign',input),/does not match/);
 });
+
+test('runtime skill catalog is an authenticated read and retains only verified metadata fields',async()=>{
+  const item={path:'skills/blender-scene-production/SKILL.md',name:'blender-scene-production',sha256:hash};
+  const c=new AtlasClient(runtime,async(url,init)=>{
+    assert.equal(url,runtime.url+'/v1/skills');
+    assert.equal(init.method,'GET');
+    assert.equal(init.headers.Authorization,'Bearer '+runtime.controlToken);
+    assert.equal(init.body,undefined);
+    return json({ok:true,skills:[{...item,body:'PRIVATE',irrelevant:'ignored'}]});
+  });
+  assert.deepEqual(await c.skillCatalog(),[item]);
+  assert.equal(await new AtlasClient(cloud,async()=>assert.fail('Skill catalog route is private runtime only')).skillCatalog(),null);
+});
+test('manual skill input fallback occurs only if the catalog operation is unavailable',async()=>{
+  for(const status of [404,405,501]) {
+    const client=new AtlasClient(runtime,async()=>json({error:'Route unavailable'},status));
+    assert.equal(await client.skillCatalog(),null);
+  }
+  for(const status of [401,403,429,500,503]) {
+    const client=new AtlasClient(runtime,async()=>json({error:'Request failed'},status));
+    await assert.rejects(client.skillCatalog());
+  }
+  const row={path:'skills/a/SKILL.md',name:'a',sha256:hash};
+  for(const skills of [[row,row],[{...row,path:'../private/SKILL.md'}],[{...row,name:'other'}],[{...row,sha256:'short'}],null]) {
+    await assert.rejects(new AtlasClient(runtime,async()=>json({skills})).skillCatalog(),/catalog is invalid/);
+  }
+  await assert.rejects(new AtlasClient(runtime,async()=>{throw new Error('offline');}).skillCatalog(),/Workspace unavailable/);
+});

@@ -452,7 +452,7 @@ interface OfficeSnapshot {
   authority?: OfficeAuthority;
 }
 type OfficeAction = 'create_company' | 'select_company' | 'import_repositories' | 'import_github_account'
-  | 'create_office' | 'create_department' | 'hire_employee' | 'pause_employee' | 'resume_employee' | 'fire_employee'
+  | 'create_office' | 'create_department' | 'hire_employee' | 'update_employee' | 'pause_employee' | 'resume_employee' | 'fire_employee'
   | 'pause_company' | 'resume_company' | 'pause_office' | 'resume_office' | 'pause_department' | 'resume_department'
   | 'enqueue_job' | 'claim_job' | 'reserve_job' | 'finish_job' | 'complete_job' | 'heartbeat_job' | 'cancel_job' | 'pause_job' | 'resume_job'
   | 'create_schedule' | 'pause_schedule' | 'resume_schedule' | 'tick_schedules'
@@ -1996,6 +1996,27 @@ function renderOfficeEmployees(): void {
       actions.append(officeActionButton(employee.status === 'paused' ? 'Resume' : 'Pause', { action: employee.status === 'paused' ? 'resume_employee' : 'pause_employee', employeeId: employee.id }));
       const retire = officeActionButton('Fire employee', { action: 'fire_employee', employeeId: employee.id }, 'danger');
       retire.title = 'End the assignment. Historical work remains in the ledger.'; actions.append(retire);
+      const skillForm = document.createElement('form');
+      const learn = document.createElement('textarea');
+      learn.placeholder = 'skills/example/SKILL.md';
+      learn.setAttribute('aria-label', `Additional skill paths for ${employee.name}, one per line`);
+      learn.maxLength = 6100;
+      learn.disabled = workspaceReadOnly();
+      const append = textElement('button', 'Add skills', 'secondary');
+      append.type = 'submit'; append.disabled = workspaceReadOnly();
+      skillForm.append(learn, append);
+      skillForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (append.disabled) return;
+        const addSkillPaths = [...new Set(learn.value.split(/[,\n]/).map(p => p.trim()).filter(Boolean))];
+        if (!addSkillPaths.length) return;
+        append.disabled = true;
+        void safeTask(async () => {
+          try { await performOffice({ action: 'update_employee', employeeId: employee.id, addSkillPaths }, 'Skills saved. Existing skills and access were kept.'); }
+          finally { append.disabled = workspaceReadOnly(); }
+        });
+      });
+      card.append(skillForm);
     } else actions.append(textElement('span', 'Assignment ended. History is retained.', 'form-help'));
     card.append(actions); container.append(card);
   }

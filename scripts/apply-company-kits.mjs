@@ -275,12 +275,13 @@ export async function applyCompanyKits(plan, { snapshot, command }) {
       if (!entity && e.reuseAssignmentKey) fail('The expected bootstrap employee is missing; reconcile rather than creating a duplicate.');
       if (!entity) { const result = await send('hire_employee', { companyId: c.id, officeId: office.id, departmentId, name: e.name, role: e.role, skillPaths: e.skillPaths }); entity = state.employees.find(x => x.id === result.employeeId); }
       if (entity.status === 'fired') fail('A bound employee is fired; this importer will not recreate it.');
-      const skillPaths = mergedEmployeeSkills(entity, e);
-      if (skillPaths.length !== entity.skillPaths.length) {
-        const added = skillPaths.length - entity.skillPaths.length;
-        await send('update_employee', { employeeId: entity.id, skillPaths });
+      const addSkillPaths = mergedEmployeeSkills(entity, e).slice(entity.skillPaths.length);
+      if (addSkillPaths.length) {
+        const result = await send('update_employee', { employeeId: entity.id, addSkillPaths });
         entity = state.employees.find(x => x.id === entity.id);
-        updated.employeeDefinitions++; updated.skillReferencesAdded += added;
+        const added = result?.addedSkillPaths;
+        if (!Array.isArray(added) || added.some(skill => !addSkillPaths.includes(skill))) fail('Native skill receipt is missing or invalid; reconcile the committed employee before retrying.');
+        if (added.length) { updated.employeeDefinitions++; updated.skillReferencesAdded += added.length; }
       }
       employees.set(e.key, entity); await bind(c, 'employee', e.key, entity.id);
     }
