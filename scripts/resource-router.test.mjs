@@ -8,6 +8,7 @@ import { registerHooks, stripTypeScriptTypes } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { loadResourceModule } from './resource-router.mjs';
+import { composeSkillContext } from '../desktop-shell/src/main/skillCatalog.ts';
 import { RESOURCE_LIMITS, selectResourceReferences } from '../desktop-shell/src/main/resourceRouting.ts';
 
 const api = await loadResourceModule();
@@ -300,6 +301,34 @@ test('worker preserves primary priority, uses remaining budget for relevant skil
   assert.match(rejected.system, /VERIFIED_SKILL_BODY_1/);
   assert.doesNotMatch(rejected.system, /VERIFIED_SKILL_BODY_0|VERIFIED_SKILL_BODY_2|TAMPERED_SKILL/);
   assert.match(rejected.prompt, /"matchedSkillCount":1/);
+});
+
+test('conjunctions do not displace a supporting skill at the body ceiling', () => {
+  // Approximate the five verified Game Studio briefs without depending on the
+  // separate Blender skill PR or freezing the byte length of editable briefs.
+  const rows = [
+    ['game-reconstruction-engineering', 14560],
+    ['spatial-3d-production-engineering', 7795],
+    ['blender-scene-production', 2537],
+    ['architecture-and-built-heritage-research', 7629],
+    ['computational-geometry-engineering', 6489],
+  ].map(([name, size]) => {
+    const body = 'x'.repeat(size);
+    return { name, path: `skills/${name}/SKILL.md`, body, sha256: digest(body) };
+  });
+  const paths = rows.map(row => row.path);
+  const pick = (goal, budget) => composeSkillContext(rows, paths, goal, budget).selected.map(row => row.name);
+  const plain = 'Produce an editable canyon flythrough, export GLB';
+  const conjunction = 'Produce an editable canyon flythrough and export GLB';
+  for (const budget of [23000, 32000]) {
+    assert.deepEqual(pick(conjunction, budget), pick(plain, budget));
+    assert.equal(pick(conjunction, budget)[0], rows[0].name);
+    assert.ok(pick('Review built heritage and export GLB', budget).includes(rows[3].name));
+    assert.ok(pick('Produce a Blender canyon flythrough and export GLB', budget).includes(rows[2].name));
+  }
+  assert.ok(pick(conjunction, 32000).includes(rows[2].name));
+  assert.ok(!pick(conjunction, 32000).includes(rows[3].name));
+  assert.ok(!pick(conjunction, 23000).includes(rows[2].name));
 });
 
 test('resource context stays inside the existing native token and spend admission gate', async t => {

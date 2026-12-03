@@ -49,7 +49,7 @@ export function skillCatalog(seedDir: string): SkillMetadata[] {
   return loadSkillBriefs(seedDir).map(({ path, name, sha256 }) => ({ path, name, sha256 }));
 }
 
-const stop = new Set(['with', 'from', 'that', 'this', 'skill', 'skills', 'using', 'need', 'role', 'review', 'work', 'project', 'task']);
+const stop = new Set(['and', 'with', 'from', 'that', 'this', 'skill', 'skills', 'using', 'need', 'role', 'review', 'work', 'project', 'task']);
 function tokens(text: string): Set<string> {
   return new Set((text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter(word => !stop.has(word)));
 }
