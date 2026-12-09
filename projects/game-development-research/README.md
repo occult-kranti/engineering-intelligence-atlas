@@ -7,6 +7,7 @@ listing a course or pipeline does not mean that its lessons or engine tests ran.
 
 ## Start here
 
+- [Donna game-production playbook: model routing, Just Add Z, Mixamo and engine checks](../../skills/game-reconstruction-engineering/references/donna_game_production.md)
 - [Art fundamentals and a 15-minute practice routine](ART_FUNDAMENTALS.md)
 - [Engine interchange, rendering and compositing](PIPELINE_AND_RENDERING.md)
 - [Art, tools and asset source audit](resources/art-and-assets.json)

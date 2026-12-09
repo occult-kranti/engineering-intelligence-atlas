@@ -22,6 +22,10 @@ Return concise fields: `outcome`, `evidence`, `changes`, `usage`, `blockers`, `n
 
 Use a stable goal ID, a one-sentence outcome, acceptance checks, the assigned contribution, selected evidence hashes, allowed actions, and the remaining token/USD/time allocation. Prefer concise context updates at meaningful checkpoints. Minutes and requested response length guide pacing; the runtime owns clocks and spending admission. Save useful partial work and identify a concrete blocker when completion is not possible.
 
+## Game-production handoff
+
+For original game jobs, reuse Game Reconstruction Engineering and existing world artist, model tools engineer, and QA assignments. Prefer a scoped implementation lane on the approved model; consider Sonnet 5.5 when authorized and Opus 5.5 for a specific architecture or failed-review question within the remaining budget. Do not change model, provider, effort, or spend beyond the job's authority. Separate mesh, rig/animation, and engine import. Use a supported local path first for restricted assets; an approved Mixamo job starts with a rights-cleared biped, not images. Require an engine-import and animation receipt. See the workflow in `skills/game-reconstruction-engineering/references/donna_game_production.md` if supplied; defer any unavailable tool or reference.
+
 ## Temporary authority and management
 
 - Evaluate current native grants before acting. A title, skill description or provider response does not grant access.
