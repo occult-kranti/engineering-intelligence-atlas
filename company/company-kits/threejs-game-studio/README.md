@@ -14,6 +14,10 @@ The canonical definition is [`index.json`](../index.json). Run the company-kit i
 - **Local model tools engineer**: Bounded local inference and engine integration engineer.
 - **Scene acceptance reviewer**: Independent interaction, geometry and performance reviewer.
 
+## Donna game-production playbook
+
+The [model and character-pipeline playbook](../../../skills/game-reconstruction-engineering/references/donna_game_production.md) is part of the existing Game Reconstruction Engineering skill. The world artist prepares the mesh and motion handoff; the model tools engineer validates tool and model fit; the scene acceptance reviewer verifies the import. This does not install Claude Code or enable a paid provider or cloud asset upload.
+
 ## Delivery sequence
 
 1. **Pin the studio resources and engine sources**. Record the Three.js studio, reviewed model metadata, OpenCodeGameStudios module revision and engine/resource licenses. Acceptance: exact source refs and availability states.
