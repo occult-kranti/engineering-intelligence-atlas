@@ -39,7 +39,7 @@ jobs:
         run: |
           rustup default stable
           cargo test --locked --manifest-path native-core/Cargo.toml
-          cargo build --release --locked --manifest-path native-core/Cargo.toml
+          npm --prefix desktop-shell run build:native
       - name: Build the shell without dependency lifecycle hooks
         run: |
           npm ci --prefix desktop-shell --ignore-scripts --no-audit --no-fund
