@@ -172,7 +172,7 @@ function queryGraph(graph, q, grant) {
 }
 
 // desktop-shell/src/shared/donnaBrain.ts
-var BRAIN_VERSION = "donna-brain-1";
+var BRAIN_VERSION = "donna-brain-2";
 var types = /* @__PURE__ */ new Set(["fact", "decision", "question", "procedure"]);
 var idPattern = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$/;
 var enc = new TextEncoder();
@@ -225,19 +225,24 @@ function recognizedEnvelope(summary) {
   }
   return /^\s*\{/.test(summary) && /"kind"\s*:\s*"daftar-brain-note"/.test(summary);
 }
+function brainCorrections(records) {
+  const byId = new Map(records.map((k) => [k.id, k]));
+  const corrections = [];
+  for (const k of records) {
+    const note = readBrainNote(k.summary), stamp = instant(k.createdAt);
+    if (!note?.supersedes || !stamp || note.expiresAt && note.expiresAt <= stamp) continue;
+    const prior = byId.get(note.supersedes), oldStamp = prior && instant(prior.createdAt);
+    if (prior && prior.id !== k.id && oldStamp && oldStamp < stamp) corrections.push({ oldId: prior.id, newId: k.id, stamp });
+  }
+  return corrections.sort((a, b) => a.stamp.localeCompare(b.stamp) || a.newId.localeCompare(b.newId));
+}
 function filterBrainKnowledge(knowledge, companyId, asOf = (/* @__PURE__ */ new Date()).toISOString()) {
   const at = instant(asOf);
   if (!at) throw new Error("Invalid memory clock");
   const scoped = knowledge.filter((k) => k.companyId === companyId);
   const identified = scoped.filter((k) => typeof k.id === "string" && idPattern.test(k.id)), records = new Map(identified.map((k) => [k.id, k]));
   if (records.size !== identified.length) throw new Error("Ambiguous company knowledge identity");
-  const retired = /* @__PURE__ */ new Set();
-  for (const k of scoped) {
-    const n = readBrainNote(k.summary), created = instant(k.createdAt);
-    if (!n?.supersedes || !created || created > at || n.expiresAt && n.expiresAt <= created) continue;
-    const old = records.get(n.supersedes), oldCreated = old && instant(old.createdAt);
-    if (old && old.id !== k.id && oldCreated && created > oldCreated) retired.add(old.id);
-  }
+  const retired = new Set(brainCorrections(identified.filter(ordinary)).filter((c) => c.stamp <= at).map((c) => c.oldId));
   return scoped.filter((k) => {
     const n = readBrainNote(k.summary), created = instant(k.createdAt);
     if (recognizedEnvelope(k.summary) && (!n || !records.has(k.id))) return false;
@@ -265,7 +270,8 @@ function buildDonnaBrain(snapshot, companyId) {
   const offices = cap(unique((snapshot.offices ?? []).filter((x) => x.companyId === companyId)), 200);
   const departments = cap(unique((snapshot.departments ?? []).filter((x) => x.companyId === companyId)), 500);
   const employees = cap(unique((snapshot.employees ?? []).filter((x) => x.companyId === companyId)), 1e3);
-  const knowledge = cap(unique((snapshot.knowledge ?? []).filter((x) => x.companyId === companyId && ordinary(x))), 5e3);
+  const companyKnowledge = unique((snapshot.knowledge ?? []).filter((x) => x.companyId === companyId && ordinary(x)));
+  const knowledge = cap(companyKnowledge, 5e3);
   const goals = cap(unique((snapshot.goals ?? []).filter((x) => x.companyId === companyId)), 500);
   const jobs = cap(unique((snapshot.jobs ?? []).filter((x) => x.companyId === companyId)), 500);
   function add(kind, id, label, summary, status, updatedAt, extra = {}) {
@@ -310,7 +316,6 @@ function buildDonnaBrain(snapshot, companyId) {
     if (d.parentDepartmentId) link("department:" + d.id, "department:" + d.parentDepartmentId, "part_of", "Nested department");
   }
   for (const e of employees) link("employee:" + e.id, e.departmentId ? "department:" + e.departmentId : e.officeId ? "office:" + e.officeId : root.id, "part_of", "Saved assignment");
-  const noteRecords = new Map(knowledge.map((k) => [k.id, k]));
   let questions = 0, corrections = 0;
   for (const k of knowledge) {
     const note = readBrainNote(k.summary), created = instant(k.createdAt);
@@ -326,16 +331,13 @@ function buildDonnaBrain(snapshot, companyId) {
     if (note?.type === "question") questions++;
     link(n.id, root.id, "part_of", "Recorded company knowledge");
   }
-  for (const k of knowledge) {
-    const note = readBrainNote(k.summary);
-    if (!note?.supersedes) continue;
-    const old = noteRecords.get(note.supersedes), stamp = instant(k.createdAt), oldStamp = old && instant(old.createdAt);
-    if (!old || old.id === k.id || !stamp || !oldStamp || stamp <= oldStamp || note.expiresAt && note.expiresAt <= stamp) continue;
-    const prior = index.get("knowledge:" + old.id);
+  for (const { oldId, newId, stamp } of brainCorrections(companyKnowledge)) {
+    const prior = index.get("knowledge:" + oldId);
+    if (!prior) continue;
     if (!prior.valid_until || stamp < prior.valid_until) prior.valid_until = stamp;
-    prior.supersededBy = k.id;
+    if (index.has("knowledge:" + newId) && !prior.supersededBy) prior.supersededBy = newId;
     corrections++;
-    link("knowledge:" + k.id, prior.id, "supersedes", "Correction preserves the earlier record in history");
+    link("knowledge:" + newId, prior.id, "supersedes", "Correction preserves the earlier record in history");
   }
   for (const g of goals) add("goal", g.id, g.title, g.description, g.status, g.updatedAt, { goalMode: g.mode });
   for (const j of jobs) add("job", j.id, j.goal.slice(0, 160), (j.summary ?? j.error ?? "No result summary recorded.") + "\nExecution: " + j.status, j.status, j.updatedAt, { artifactRef: text(j.artifactUri, 500) });
