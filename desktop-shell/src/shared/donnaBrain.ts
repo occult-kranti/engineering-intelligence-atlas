@@ -29,7 +29,11 @@ function instant(value:unknown):string|null {
 /** A deterministic display fingerprint. This is not a cryptographic integrity
  * certificate; persistent native state and the store's SHA-256 receipts are. */
 function fingerprint(value:string):string {let a=0x811c9dc5,b=0x9e3779b9;for(let i=0;i<value.length;i++){a=Math.imul(a^value.charCodeAt(i),16777619);b=Math.imul(b^value.charCodeAt(i),2246822519);}return(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');}
+function isScopedJobDocument(record:OfficeKnowledge):boolean {
+  return /^\s*daftar-job-reference:/i.test(record.artifactUri??'');
+}
 function ordinary(record:OfficeKnowledge):boolean {
+  if(isScopedJobDocument(record))return false;
   return !/^daftar-kit:/i.test(record.artifactUri??'')&&!record.title.startsWith('Company kit identity:')&&!/"kind"\s*:\s*"daftar-company-kit-binding"/.test(record.summary);
 }
 export function makeBrainNote(input:{type:BrainNoteType;body:string;tags?:string[];supersedes?:string|null;expiresAt?:string|null}):string {
@@ -65,7 +69,7 @@ function brainCorrections(records:ReadonlyArray<OfficeKnowledge>):Correction[] {
  * Internal kit bindings remain available to their dedicated identity selector. */
 export function filterBrainKnowledge(knowledge:OfficeKnowledge[],companyId:string,asOf=new Date().toISOString()):OfficeKnowledge[] {
   const at=instant(asOf);if(!at)throw new Error('Invalid memory clock');
-  const scoped=knowledge.filter(k=>k.companyId===companyId);
+  const scoped=knowledge.filter(k=>k.companyId===companyId&&!isScopedJobDocument(k));
   // Legacy hosted projections can contain ordinary summaries without IDs.
   // They cannot participate in corrections; identified records stay unique.
   const identified=scoped.filter(k=>typeof k.id==='string'&&idPattern.test(k.id)),records=new Map(identified.map(k=>[k.id,k]));
