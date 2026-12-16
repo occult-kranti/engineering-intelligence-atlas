@@ -11,7 +11,7 @@ const clone=<T>(v:T):T=>JSON.parse(JSON.stringify(v));
 function job(overrides:Partial<OfficeJob>={}):OfficeJob{
  const at=new Date().toISOString();return {id:crypto.randomUUID(),companyId:'company-a',officeId:'office-a',departmentId:null,employeeId:'donna',goal:'Review the release evidence.',mode:'provider',provider:'anthropic',model:'fixture-model',authorized:true,allowedTools:[],dependencies:[],contextHash:null,cacheKey:null,promptVersion:'test-v1',status:'queued',limits:{maxTokens:32000,maxUsd:1,maxMinutes:5},priceRates:{inputUsdPerMillion:2,outputUsdPerMillion:10},usage:{inputTokens:0,outputTokens:0,costUsd:0},costStatus:'none',reservation:null,usageRecorded:false,createdAt:at,updatedAt:at,dueAt:at,startedAt:null,finishedAt:null,workerId:null,leaseToken:null,leaseExpiresAt:null,artifactUri:null,summary:null,error:null,idempotencyKey:crypto.randomUUID(),...overrides};
 }
-function fixture(options:{jobs?:OfficeJob[];generate?:OfficeWorkerOptions['generate'];cache?:boolean;refuseFinish?:boolean;refuseAuthority?:boolean;prepareContext?:OfficeWorkerOptions['prepareContext'];validateJob?:OfficeWorkerOptions['validateJob'];afterCommand?:(request:OfficeCommand)=>Promise<void>;executeTool?:OfficeWorkerOptions['executeTool'];managedToolCapabilities?:OfficeWorkerOptions['managedToolCapabilities']}={}){
+function fixture(options:{jobs?:OfficeJob[];generate?:OfficeWorkerOptions['generate'];cache?:boolean;refuseFinish?:boolean;refuseAuthority?:boolean;prepareContext?:OfficeWorkerOptions['prepareContext'];validateJob?:OfficeWorkerOptions['validateJob'];afterCommand?:(request:OfficeCommand)=>Promise<void>;executeTool?:OfficeWorkerOptions['executeTool'];managedToolCapabilities?:OfficeWorkerOptions['managedToolCapabilities'];beforeSnapshot?:()=>void}={}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'atlas-worker-test-'));roots.push(root);const seedDir=path.join(root,'seed');const artifactRoot=path.join(root,'artifacts');fs.mkdirSync(seedDir);
  const state:OfficeSnapshot={schemaVersion:1,activeCompanyId:'company-a',companies:[],offices:[],departments:[],employees:[{id:'donna',companyId:null,officeId:null,departmentId:null,name:'Donna',role:'CEO assistant',kind:'assistant',status:'active',skillPaths:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}],jobs:options.jobs??[job()],schedules:[],cache:{enabled:options.cache??false,maxEntries:32,ttlMinutes:60,entries:[],hits:0,misses:0},knowledge:[],events:[],lastAction:null};
  const calls:OfficeCommand[]=[];const chronology:string[]=[];const response=():OfficeResult=>({ok:true,snapshot:clone(state)});
@@ -29,7 +29,7 @@ function fixture(options:{jobs?:OfficeJob[];generate?:OfficeWorkerOptions['gener
  });
  const defaultGenerate:GenerateFn=async()=>({text:'Fixture deliverable with evidence references.',inputTokens:100,outputTokens:200});
  const generate=vi.fn<OfficeWorkerOptions['generate']>(async(request,job)=>{chronology.push('generate');return(options.generate??defaultGenerate)(request,job);});
- const worker=new OfficeWorker({snapshot:async()=>response(),command,generate,artifactRoot,seedDir,intervalMs:5000,prepareContext:options.prepareContext,validateJob:options.validateJob,executeTool:options.executeTool,managedToolCapabilities:options.managedToolCapabilities});workers.push(worker);return{worker,state,calls,chronology,command,generate,root,seedDir,artifactRoot,snapshot:async()=>response()};
+ const worker=new OfficeWorker({snapshot:async()=>{options.beforeSnapshot?.();return response();},command,generate,artifactRoot,seedDir,intervalMs:5000,prepareContext:options.prepareContext,validateJob:options.validateJob,executeTool:options.executeTool,managedToolCapabilities:options.managedToolCapabilities});workers.push(worker);return{worker,state,calls,chronology,command,generate,root,seedDir,artifactRoot,snapshot:async()=>response()};
 }
 afterEach(()=>{for(const w of workers.splice(0))w.stop();vi.useRealTimers();for(const root of roots.splice(0))fs.rmSync(root,{recursive:true,force:true});});
 describe('OfficeWorker accounting and dispatch',()=>{
@@ -381,5 +381,34 @@ describe('OfficeWorker scoped job references',()=>{
   await f.worker.runOnce();
   expect(f.generate).not.toHaveBeenCalled();expect(f.worker.status().lastError).toContain('references changed');
   expect(f.state.jobs[0]!.usage.costUsd).toBe(0);
+ });
+ it.each(['replacement','expiry','unchanged'] as const)('rechecks %s on the final managed-action snapshot',async(change)=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-16T00:00:00.000Z'));
+  const executeTool=vi.fn(async()=>({summary:'Fixture only',evidenceUrl:'fixture://action'}));
+  let snapshots=0;
+  const f=fixture({
+   jobs:[job({allowedTools:['github.publish_changes']})],executeTool,
+   beforeSnapshot:()=>{
+    if(++snapshots!==2)return;
+    const running=f.state.jobs[0]!;
+    expect(running.status).toBe('running');expect(running.leaseToken).toBeTruthy();
+    if(change==='replacement')f.state.knowledge.push({...record(null,'latest approved source',{version:'v2'},'2026-06-01T00:00:00.000Z'),id:'ref-v2'});
+    if(change==='expiry')vi.setSystemTime(new Date('2026-12-16T00:00:02.000Z'));
+   }
+  });
+  f.state.knowledge.push(record(null,key,{expiresAt:'2026-12-16T00:00:01.000Z'}));
+  await f.worker.runOnce();
+  expect(snapshots).toBe(2);expect(f.generate).toHaveBeenCalledTimes(1);
+  expect(executeTool).toHaveBeenCalledTimes(change==='unchanged'?1:0);
+  const result=f.state.jobs[0]!;
+  expect(result.status).toBe(change==='unchanged'?'completed':'failed');
+  expect(result.costStatus).toBe('observed');
+  expect(result.usage).toEqual({inputTokens:100,outputTokens:200,costUsd:0.0022});
+  const artifact=fs.readFileSync(result.artifactUri!,'utf8');
+  expect(artifact).toContain('Fixture deliverable with evidence references.');
+  expect(artifact).toContain('ref-company');
+  expect(artifact.includes('## Managed action')).toBe(change==='unchanged');
+  if(change!=='unchanged')expect(result.error).toContain('Job references changed during provider work');
  });
 });
