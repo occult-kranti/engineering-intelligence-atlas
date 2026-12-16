@@ -25,7 +25,7 @@ export function selectJobReferences(job:AdmittedJob,snapshot:Pick<OfficeSnapshot
   if (!relevant.length) return {status:'legacy-unconfigured',documents:[]};
   const now=canonicalUtc(asOf);
   if(now===null)throw new JobReferenceError('invalid','company');
-  if(job.departmentId!==null && !snapshot.departments.some(d=>d.id===job.departmentId&&d.companyId===job.companyId&&d.officeId===job.officeId))throw new JobReferenceError('wrong-scope','department');
+  if(job.departmentId!==null && !snapshot.departments.some(d=>d.id===job.departmentId&&d.companyId===job.companyId&&d.officeId===job.officeId&&d.status==='active'))throw new JobReferenceError('wrong-scope','department');
   const expected:Array<{scope:'company'|'department';scopeId:string;uri:string}>=[{scope:'company',scopeId:job.companyId,uri:prefix+'v1:company'}];
   if(job.departmentId!==null)expected.push({scope:'department',scopeId:job.departmentId,uri:prefix+'v1:department:'+job.departmentId});
   return {status:'ready',documents:expected.map(({scope,scopeId,uri})=>{
