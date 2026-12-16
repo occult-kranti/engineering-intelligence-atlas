@@ -468,6 +468,7 @@ export class OfficeWorker {
         const latest = unwrap(await this.options.snapshot());
         const attempt = latest.jobs.find(j => j.id === job!.id);
         if (attempt?.status !== 'running' || attempt.leaseToken !== leaseToken || controller.signal.aborted) throw new Error('Attempt paused before the managed action. Artifact preserved.');
+        confirmReferencePin(latest, true);
         const outcome = await this.options.executeTool(job, body, { signal: controller.signal });
         toolSummary = `${outcome.summary}\n${outcome.evidenceUrl}\n`;
         fs.appendFileSync(artifact, `\n\n## Managed action\n${toolSummary}`);
