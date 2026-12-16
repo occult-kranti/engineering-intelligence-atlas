@@ -195,7 +195,11 @@ function fingerprint(value) {
   }
   return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
 }
+function isScopedJobDocument(record) {
+  return /^\s*daftar-job-reference:/i.test(record.artifactUri ?? "");
+}
 function ordinary(record) {
+  if (isScopedJobDocument(record)) return false;
   return !/^daftar-kit:/i.test(record.artifactUri ?? "") && !record.title.startsWith("Company kit identity:") && !/"kind"\s*:\s*"daftar-company-kit-binding"/.test(record.summary);
 }
 function makeBrainNote(input) {
@@ -239,7 +243,7 @@ function brainCorrections(records) {
 function filterBrainKnowledge(knowledge, companyId, asOf = (/* @__PURE__ */ new Date()).toISOString()) {
   const at = instant(asOf);
   if (!at) throw new Error("Invalid memory clock");
-  const scoped = knowledge.filter((k) => k.companyId === companyId);
+  const scoped = knowledge.filter((k) => k.companyId === companyId && !isScopedJobDocument(k));
   const identified = scoped.filter((k) => typeof k.id === "string" && idPattern.test(k.id)), records = new Map(identified.map((k) => [k.id, k]));
   if (records.size !== identified.length) throw new Error("Ambiguous company knowledge identity");
   const retired = new Set(brainCorrections(identified.filter(ordinary)).filter((c) => c.stamp <= at).map((c) => c.oldId));
