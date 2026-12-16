@@ -335,3 +335,51 @@ describe('scoped creative worker dispatch',()=>{
  it('passes the cancellation signal to the managed executor and retains its receipt',async()=>{const executeTool=vi.fn(async(_job:OfficeJob,_text:string,_context:{signal:AbortSignal})=>({summary:'Rendered one frame',evidenceUrl:'creative://jobs/fixture'}));const f=fixture({jobs:[job({allowedTools:['creative.execute']})],managedToolCapabilities:['creative.execute'],prepareContext:async()=>JSON.stringify({projects:[{id:'game',allowedOperations:['blender.render']}]}),executeTool,generate:async()=>({text:JSON.stringify({projectId:'game',operation:'blender.render',input:{path:'scene.blend'}}),inputTokens:100,outputTokens:50})});await f.worker.runOnce();expect(executeTool).toHaveBeenCalledOnce();expect(executeTool.mock.calls[0]![2].signal).toBeInstanceOf(AbortSignal);expect(f.generate.mock.calls[0]![0].system).toContain('bounded creative-tool request');expect(f.state.jobs[0]?.status).toBe('completed');expect(fs.readFileSync(f.state.jobs[0]!.artifactUri!,'utf8')).toContain('creative://jobs/fixture');});
  it('retains usage and model output when the creative executor rejects changed authority',async()=>{const f=fixture({jobs:[job({allowedTools:['creative.execute']})],managedToolCapabilities:['creative.execute'],prepareContext:async()=>'{"projects":[{"id":"game"}]}',executeTool:async()=>{throw new Error('Creative grant revoked');}});await f.worker.runOnce();expect(f.state.jobs[0]?.status).toBe('failed');expect(f.state.jobs[0]?.costStatus).toBe('observed');expect(f.state.jobs[0]?.usage.costUsd).toBeGreaterThan(0);expect(fs.existsSync(f.state.jobs[0]!.artifactUri!)).toBe(true);expect(f.worker.status().lastError).toContain('revoked');});
 });
+
+describe('OfficeWorker scoped job references',()=>{
+ const at='2026-01-01T00:00:00.000Z';
+ const key='boundary-witness-company';
+ function record(dept:string|null,body:string,overrides:Record<string,unknown>={},createdAt=at){
+  return {id:dept?'ref-'+dept:'ref-company',companyId:'company-a',title:'Job reference',createdAt,
+   artifactUri:'daftar-job-reference:v1:'+(dept?'department:'+dept:'company'),
+   summary:JSON.stringify({kind:'daftar-job-reference',schemaVersion:1,companyId:'company-a',departmentId:dept,version:'v1',source:'Owner approved brief',expiresAt:'2099-01-01T00:00:00.000Z',sha256:crypto.createHash('sha256').update(body).digest('hex'),body,...overrides})};
+ }
+ function deptFixture(f:ReturnType<typeof fixture>){
+  f.state.departments.push({id:'department-a',companyId:'company-a',officeId:'office-a',name:'Fixtures',status:'active',assistantId:'donna',createdAt:at});
+ }
+ it('sends only company and admitted department references and leaves a metadata receipt',async()=>{
+  const f=fixture({jobs:[job({departmentId:'department-a'})]});deptFixture(f);
+  f.state.knowledge.push(record(null,key),record('department-a','correct-department-fact'),record('department-b','excluded-department-fact'));
+  await f.worker.runOnce();
+  expect(f.generate).toHaveBeenCalledTimes(1);
+  const [{prompt}]=f.generate.mock.calls[0]!;
+  expect(prompt.match(new RegExp(key,'g'))).toHaveLength(1);
+  expect(prompt).toContain('correct-department-fact');
+  expect(prompt).not.toContain('excluded-department-fact');
+  const body=fs.readFileSync(f.state.jobs[0]!.artifactUri!,'utf8');
+  expect(body).toContain('Job reference receipt (ready)');
+  expect(body).toContain('ref-department-a');
+  expect(body).not.toContain('correct-department-fact');
+ });
+ it.each(['missing','expired','wrong-scope','invalid','ambiguous'])('fails closed before source preparation or model when reference is %s',async(reason)=>{
+  const prepareContext=vi.fn(async()=> 'Fixture source context');
+  const f=fixture({jobs:[job({departmentId:'department-a', allowedTools:['github.read_repository']})],prepareContext});deptFixture(f);
+  f.state.knowledge.push(record(null,key));
+  const override=reason==='expired'? {expiresAt:'2026-02-01T00:00:00.000Z'}:reason==='wrong-scope'?{departmentId:'department-b'}:reason==='invalid'?{sha256:'wrong'}:{};
+  if(reason!=='missing')f.state.knowledge.push(record('department-a','department source',override));
+  if(reason==='ambiguous')f.state.knowledge.push({...record('department-a','second same-time source'),id:'duplicate-record'});
+  await f.worker.runOnce();
+  expect(f.generate).not.toHaveBeenCalled();expect(prepareContext).not.toHaveBeenCalled();
+  expect(f.calls.some(c=>c.action==='reserve_job')).toBe(false);
+  expect(f.worker.status().lastError).toContain(reason);
+ });
+ it('does not send a formerly valid prompt after a newer reference is committed',async()=>{
+  const f=fixture({afterCommand:async req=>{
+   if(req.action==='reserve_job')f.state.knowledge.push({...record(null,'new release fact',{version:'v2'},'2026-06-01T00:00:00.000Z'),id:'ref-new'});
+  }});
+  f.state.knowledge.push(record(null,key));
+  await f.worker.runOnce();
+  expect(f.generate).not.toHaveBeenCalled();expect(f.worker.status().lastError).toContain('references changed');
+  expect(f.state.jobs[0]!.usage.costUsd).toBe(0);
+ });
+});
