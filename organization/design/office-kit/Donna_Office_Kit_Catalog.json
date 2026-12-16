@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "sourcePath": "desktop-shell/src/renderer/freeflow/office-kit.ts",
+  "generatedFrom": "compiled module constants",
+  "elements": [
+    {
+      "element": "company",
+      "label": "Company",
+      "mark": "CO",
+      "detail": "An independent company and its standard team."
+    },
+    {
+      "element": "office",
+      "label": "Office",
+      "mark": "OF",
+      "detail": "A workspace inside a company."
+    },
+    {
+      "element": "department",
+      "label": "Department",
+      "mark": "DE",
+      "detail": "A scoped team with a permanent assistant."
+    },
+    {
+      "element": "desk",
+      "label": "Specialist desk",
+      "mark": "DS",
+      "detail": "A new employee definition, ready for placement."
+    },
+    {
+      "element": "sub-donna",
+      "label": "Sub-Donna",
+      "mark": "DA",
+      "detail": "Configure the assistant that already owns this scope."
+    }
+  ],
+  "templates": [
+    {
+      "id": "standard-company",
+      "element": "company",
+      "title": "Standard company",
+      "name": "New company",
+      "role": "",
+      "summary": "Main office, Engineering and Research, four assistants and six specialist definitions."
+    },
+    {
+      "id": "project-office",
+      "element": "office",
+      "title": "Project office",
+      "name": "Project office",
+      "role": "",
+      "summary": "A fresh office with its own permanent assistant; room layout is a separate step."
+    },
+    {
+      "id": "engineering-team",
+      "element": "department",
+      "title": "Engineering team",
+      "name": "Engineering",
+      "role": "",
+      "summary": "A department definition with its own assistant; assign reviewed skills in People."
+    },
+    {
+      "id": "design-team",
+      "element": "department",
+      "title": "Design team",
+      "name": "Design",
+      "role": "",
+      "summary": "A department definition for visual design and product work."
+    },
+    {
+      "id": "research-team",
+      "element": "department",
+      "title": "Research team",
+      "name": "Research",
+      "role": "",
+      "summary": "A department definition for source review and research."
+    },
+    {
+      "id": "specialist-desk",
+      "element": "desk",
+      "title": "Specialist desk",
+      "name": "New specialist",
+      "role": "Implementation specialist",
+      "summary": "Saves one specialist with no assigned skills or work. Place the desk in Office blueprint."
+    },
+    {
+      "id": "scope-coordinator",
+      "element": "sub-donna",
+      "title": "Scope coordinator",
+      "name": "Scope assistant",
+      "role": "Coordinate reviewed work within this scope",
+      "summary": "Reuses the permanent company, office or department assistant. Authority is reviewed separately."
+    }
+  ],
+  "surfaces": [
+    {
+      "title": "Room & desk placement",
+      "detail": "Edit the saved top-view blueprint.",
+      "target": "workspace-blueprint"
+    },
+    {
+      "title": "Whiteboard",
+      "detail": "Connect goals and handoffs to the room.",
+      "target": "workspace-whiteboard"
+    },
+    {
+      "title": "Decision table",
+      "detail": "Review a question with a scoped panel.",
+      "target": "workspace-decisions"
+    },
+    {
+      "title": "Knowledge note",
+      "detail": "Save a fact, decision or question in Donna Brain.",
+      "target": "brain"
+    },
+    {
+      "title": "People & skills",
+      "detail": "Edit roles and assign reviewed skill references.",
+      "target": "office-people"
+    },
+    {
+      "title": "Donna & sub-Donnas",
+      "detail": "Inspect scope ownership and recorded authority.",
+      "target": "crew"
+    }
+  ],
+  "limits": {
+    "companies": 2000,
+    "offices": 5000,
+    "departments": 16000,
+    "employees": 30000,
+    "structureItems": 48,
+    "choiceItems": 80,
+    "draftBytes": 9000
+  },
+  "duplication": "unsent structural proposal; no automatic clone",
+  "deskPower": "employee assignment availability; no infrastructure operation"
+}

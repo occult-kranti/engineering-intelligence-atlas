@@ -18,7 +18,7 @@
     "package:linux": "node ../tools/release-security-gate.mjs && npm run build:native && npm run build && electron-builder --linux AppImage --linux dir",
     "package:dir": "node ../tools/release-security-gate.mjs && npm run build:native && npm run build && electron-builder --linux dir",
     "package:win": "node ../tools/release-security-gate.mjs && npm run build:native && npm run build && electron-builder --win nsis zip --x64 --publish never",
-    "test:renderer": "tsc -p tsconfig.renderer.json && node scripts/copy-renderer-assets.mjs && node tests/renderer-behavior.mjs"
+    "test:renderer": "tsc -p tsconfig.renderer.json && node scripts/copy-renderer-assets.mjs && node tests/renderer-behavior.mjs && node --test tests/office-kit-panel.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

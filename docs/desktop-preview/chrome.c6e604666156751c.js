@@ -1,6 +1,7 @@
-import { mountStudio } from './freeflow/studio.e09a34b8e4243ecc.js';
+import { mountStudio } from './freeflow/studio.ea7e0278ee1a1d9b.js';
 import { mountCanvasWorkspace } from './freeflow/canvas-workspace.2d7c83e126316c7d.js';
 import { buildDonnaTeam, proposeDonnaAction } from './freeflow/donna-team.5cb2baa7c7bddcfb.js';
+import { mountOfficeKit } from './freeflow/office-kit-panel.6e76e49634b22a23.js';
 import { mountModelPool } from './model-pool.ea9e9ba1c164d356.js';
 import { mountResourceLibrary } from './resource-library/panel.374737e3d10df121.js';
 import { mountControlSessions } from './control-sessions/panel.3ec47dbaa2f06b88.js';
@@ -1467,6 +1468,9 @@ function initWorkspace() {
 let officeState = null;
 let officeSampledAt = '';
 let officeWorker = null;
+// Receipt time belongs to worker status, not to a later office snapshot. A
+// failed read must never make old active-job information look current.
+let officeWorkerSampledAt = '';
 let selectedOfficeId = '';
 let selectedDepartmentId = '';
 let officeTab = 'overview';
@@ -1516,8 +1520,12 @@ async function refreshOffice() {
             $('office-native-status').textContent = unloadedHosted ? 'Cloud not loaded' : 'Workspace unavailable';
             $('office-native-status').className = 'pill neutral';
         }
-        if (worker.status === 'fulfilled')
+        if (worker.status === 'fulfilled') {
             officeWorker = worker.value;
+            officeWorkerSampledAt = worker.value ? new Date().toISOString() : '';
+        }
+        else
+            officeWorkerSampledAt = '';
         renderOffice();
     })().finally(() => { officeRefreshing = null; });
     return officeRefreshing;
@@ -1785,6 +1793,7 @@ function renderOffice() {
     renderUnifiedWorkspace();
     modelPoolPanel?.refreshScope();
     donnaBrainPanel?.refresh();
+    officeKitPanel?.refresh();
     if (!officeState)
         return;
     const employees = scopedEmployees();
@@ -2138,7 +2147,9 @@ function initOffice() {
             if (outcome?.ok === false || typeof outcome?.enabled !== 'boolean' || outcome.enabled !== enabled)
                 throw new Error(outcome?.error || 'The runtime did not confirm the dispatcher change. Refresh its status before continuing.');
             officeWorker = result;
+            officeWorkerSampledAt = new Date().toISOString();
             renderWorker();
+            ffRefresh();
             setStatus($('worker-result'), enabled ? 'Dispatcher enabled. Authorized due jobs can now run.' : 'Dispatcher stopped. New jobs will remain queued.', 'ok');
         }));
     $('worker-run-once').addEventListener('click', () => void safeTask(async () => {
@@ -2148,6 +2159,7 @@ function initOffice() {
         button.disabled = true;
         try {
             officeWorker = await bridge.runOfficeQueue();
+            officeWorkerSampledAt = new Date().toISOString();
             renderWorker();
             await refreshOffice();
         }
@@ -2244,7 +2256,8 @@ async function workspaceCommand(command, message = 'Workspace saved.') {
         throw new Error(result.error || 'The workspace change could not be saved.');
     officeState = appliedOfficeSnapshot(result);
     renderOffice();
-    setStatus($('workspace-action-status'), message, 'ok');
+    if (message)
+        setStatus($('workspace-action-status'), message, 'ok');
     return result.snapshot;
 }
 function workspaceTask(task, statusId = 'workspace-action-status') {
@@ -4579,6 +4592,7 @@ function initDonnaPresentation() {
 // ---------------------------------------------------------------- Freeflow host
 let ffBootSettled = false;
 let ffStudio = null;
+let officeKitPanel = null;
 let ffFocus = { kind: 'portfolio' };
 let ffOperations = false;
 let ffHeatCache = new Map();
@@ -4587,6 +4601,7 @@ const FF_CLOCK_MS = 30_000;
 const FF_SNAPSHOT_IDS = new WeakMap();
 let ffSnapshotSeq = 0;
 let ffHeatTimer = null;
+const ffDeskPending = new Set();
 function ffSnapshotId() {
     if (!officeState)
         return 0;
@@ -4602,7 +4617,7 @@ function signalGeneration() {
     return `${ffSnapshotId()}|${officeSampledAt}|${Math.floor(Date.now() / FF_CLOCK_MS)}`;
 }
 function ffHeatVisible() {
-    return !document.hidden && (endlessWorkspace !== null || activeView === 'office') && studioHeatMode() !== 'off';
+    return !document.hidden && (endlessWorkspace !== null || activeView === 'office') && (studioHeatMode() !== 'off' || Boolean(officeWorkerSampledAt));
 }
 function ffStopHeatTimer() { if (ffHeatTimer !== null) {
     clearTimeout(ffHeatTimer);
@@ -4624,8 +4639,31 @@ function ffScheduleHeatTimer() {
     }, wait);
 }
 function ffReadOnlyCaps(spec) {
-    if (workspaceReadOnly() && ['new-job', 'new-company', 'new-office', 'new-department', 'hire'].includes(spec.action))
+    if (workspaceReadOnly() && ['new-job', 'new-company', 'new-office', 'new-department', 'hire', 'pause-desk', 'resume-desk'].includes(spec.action))
         return { enabled: false, reason: 'Read-only starter preview.' };
+    if (spec.action === 'pause-desk' || spec.action === 'resume-desk') {
+        const employee = officeState?.employees.find(item => item.id === spec.context.employeeId);
+        if (!bridge?.officeCommand || !workspaceAvailable())
+            return { enabled: false, reason: 'Connect a writable workspace to change desk availability.' };
+        if (!employee || !employee.companyId || employee.companyId !== spec.context.companyId || spec.context.contractId)
+            return { enabled: false, reason: 'Manage this desk from its own company.' };
+        const ctx = spec.context;
+        if (ctx.officeId && employee.officeId !== ctx.officeId) {
+            // Company-wide staff can have a saved desk in an office without changing
+            // their assignment scope. Recheck that exact current placement.
+            const placedCompanyEmployee = employee.officeId === null && !!ctx.roomId && officeState?.blueprints?.some(blueprint => blueprint.companyId === employee.companyId && blueprint.officeId === ctx.officeId
+                && blueprint.rooms.some(room => room.id === ctx.roomId)
+                && blueprint.desks.some(desk => desk.employeeId === employee.id && desk.roomId === ctx.roomId));
+            if (!placedCompanyEmployee)
+                return { enabled: false, reason: 'The selected desk placement changed. Select it again.' };
+        }
+        if (ctx.departmentId && employee.departmentId !== ctx.departmentId)
+            return { enabled: false, reason: 'The employee assignment changed. Select its current desk.' };
+        if (employee.status !== (spec.action === 'pause-desk' ? 'active' : 'paused'))
+            return { enabled: false, reason: 'Refresh the desk state before changing its availability.' };
+        if (ffDeskPending.has(employee.id))
+            return { enabled: false, reason: 'A desk change is awaiting confirmation.' };
+    }
     return { enabled: true };
 }
 function ffFocusFromUrl() {
@@ -4735,7 +4773,13 @@ function ffRefresh() {
     const btn = $('ff-create-blueprint');
     const needs = Boolean(officeState && selectedOfficeId && !currentBlueprint() && !workspaceReadOnly() && workspaceAvailable());
     btn.classList.toggle('hidden', !needs);
-    ffStudio.update((officeState || {}), ffFocus);
+    ffStudio.update({ ...(officeState || {}),
+        ...(officeWorker?.sourceReviews ? { sourceReviews: officeWorker.sourceReviews } : {}),
+        ...(officeWorker && officeWorkerSampledAt ? { deskRuntime: {
+                receivedAt: officeWorkerSampledAt, now: new Date().toISOString(), enabled: officeWorker.enabled,
+                activeJobIds: officeWorker.activeJobIds ?? (officeWorker.activeJobId ? [officeWorker.activeJobId] : []),
+            } } : {}),
+    }, ffFocus);
     $('ff-surface-heat').textContent = studioHeatMode() === 'off' ? 'Heat off' : `Heat: ${studioHeatMode()}`;
     ffApplyMode();
 }
@@ -4951,7 +4995,7 @@ function ffActionFocusStillCurrent(focus) {
     return ffFocusMatches(ffFocus, focus) && officeState?.activeCompanyId === (focus.kind === 'portfolio' ? '' : focus.companyId);
 }
 function ffAction(action, ctx) {
-    const scopeBound = ['chat', 'new-job', 'ownership', 'jobs', 'manage', 'hire', 'new-office', 'new-department', 'roadmap', 'whiteboard', 'services'];
+    const scopeBound = ['chat', 'new-job', 'ownership', 'jobs', 'manage', 'hire', 'new-office', 'new-department', 'roadmap', 'whiteboard', 'services', 'pause-desk', 'resume-desk'];
     if (action === 'new-goal' || scopeBound.includes(action) && (ctx.companyId || ctx.officeId || ctx.departmentId)) {
         const focus = ffActionFocus(ctx);
         if (!focus) {
@@ -5012,6 +5056,30 @@ function ffActionConfirmed(action, ctx) {
     const readOnly = workspaceReadOnly();
     const toWorkspace = (tab, focusId) => { ffOperations = true; ffSetNav('operations'); ffApplyMode(); setPortfolioOpen(false); switchWorkspaceTab(tab); window.setTimeout(() => ffOpenPanel('', focusId), 0); };
     switch (action) {
+        case 'pause-desk':
+        case 'resume-desk': {
+            const capability = ffReadOnlyCaps({ action, label: action, context: ctx });
+            const employee = officeState?.employees.find(item => item.id === ctx.employeeId);
+            const focus = ffActionFocus(ctx);
+            if (!capability.enabled || !employee || !focus || !ffActionFocusStillCurrent(focus)) {
+                setStatus($('workspace-action-status'), capability.reason || 'The selected desk or scope changed. Select it again.', 'error');
+                break;
+            }
+            ffDeskPending.add(employee.id);
+            ffRefresh();
+            workspaceTask(async () => {
+                try {
+                    await workspaceCommand({ action: action === 'pause-desk' ? 'pause_employee' : 'resume_employee', employeeId: employee.id }, action === 'pause-desk'
+                        ? 'Desk paused. Saved work and review records remain available; an in-flight provider request may still finish.'
+                        : 'Desk available. Paused jobs remain paused until you resume them from Jobs.');
+                }
+                finally {
+                    ffDeskPending.delete(employee.id);
+                    ffRefresh();
+                }
+            });
+            break;
+        }
         case 'chat': {
             renderOffice();
             const target = ffChatTarget(ctx);
@@ -5262,6 +5330,7 @@ function canvasCrewFocus() {
 function canvasCrewOptions() {
     return { now: Date.now(), maxNodes: 60, runtimeServices: { sourceReviewer: Array.isArray(officeWorker?.sourceReviews), ledgerObserver: officeObservation !== null && officeObservation !== undefined } };
 }
+let canvasCrewPreferredEmployeeId = null;
 function renderCanvasCrew() {
     const list = document.getElementById('canvas-crew-list');
     if (!list)
@@ -5279,6 +5348,8 @@ function renderCanvasCrew() {
         row.dataset.crewId = node.id;
         row.dataset.role = node.role;
         row.dataset.state = node.status;
+        if (node.employeeId)
+            row.dataset.employeeId = node.employeeId;
         const stamp = textElement('span', node.role === 'donna' ? 'D' : node.execution === 'deterministic-service' ? '◎' : node.label.slice(0, 1), 'canvas-crew-avatar');
         stamp.setAttribute('aria-hidden', 'true');
         const copy = textElement('div', '', 'canvas-crew-copy');
@@ -5324,9 +5395,18 @@ function renderCanvasCrew() {
         option.textContent = `${node.label} · ${node.scope?.kind || 'workspace'}`;
         selector.append(option);
     }
-    if (Array.from(selector.options).some(o => o.value === previous))
-        selector.value = previous;
-    $('canvas-crew-submit').disabled = !selector.options.length || !workspaceAvailable() || workspaceReadOnly();
+    const preferred = canvasCrewPreferredEmployeeId ? team.nodes.find(node => node.employeeId === canvasCrewPreferredEmployeeId) : null;
+    if (canvasCrewPreferredEmployeeId)
+        selector.value = preferred && Array.from(selector.options).some(option => option.value === preferred.id) ? preferred.id : '';
+    else {
+        if (Array.from(selector.options).some(o => o.value === previous))
+            selector.value = previous;
+    }
+    $('canvas-crew-submit').disabled = !selector.value || !workspaceAvailable() || workspaceReadOnly();
+    selector.onchange = () => {
+        canvasCrewPreferredEmployeeId = team.nodes.find(node => node.id === selector.value)?.employeeId ?? null;
+        $('canvas-crew-submit').disabled = !selector.value || !workspaceAvailable() || workspaceReadOnly();
+    };
     const reports = $('canvas-source-reports');
     reports.replaceChildren();
     const relevant = (officeWorker?.sourceReviews || []).filter(r => !r.companyId || r.companyId === officeCompany()?.id);
@@ -5339,6 +5419,18 @@ function renderCanvasCrew() {
     }
     if (!relevant.length)
         reports.append(textElement('p', officeWorker?.sourceReviews ? 'No source reviews have been reported for this company in the current runtime session.' : 'Connect the desktop or VPS runtime to receive source-review reports.', 'empty-inline'));
+}
+function focusCanvasCrewEmployee(employeeId) {
+    canvasCrewPreferredEmployeeId = employeeId;
+    renderCanvasCrew();
+    const row = Array.from($('canvas-crew-list').querySelectorAll('[data-employee-id]')).find(item => item.dataset.employeeId === employeeId);
+    if (!row)
+        throw new Error('This assistant is not available in the current crew. Refresh its saved scope before continuing.');
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const actor = $('canvas-crew-actor');
+    setStatus($('canvas-crew-result'), actor.value ? 'The selected assistant is ready for a scoped action. Its recorded authority is checked when you apply it.' : 'The selected assistant is available to inspect. Scoped actions are unavailable in its current state.');
 }
 function initEndlessWorkspace() {
     const studio = ffStudio;
@@ -5395,6 +5487,86 @@ function initEndlessWorkspace() {
             add(name, VIEW_LABELS[name], $(id), 'Workspace', 1040, 740);
     add('object-inspector', 'Object inspector', studio.elements.inspectorHost, 'Office', 420, 580);
     add('source-review', 'Source review', source, 'Donna', 760, 600);
+    const kitSurface = textElement('section', '', 'office-kit-surface');
+    const kitContext = () => {
+        const node = studio.getSelection();
+        let selection = null;
+        if (node?.kind === 'folio')
+            selection = { kind: 'company', id: node.companyId };
+        else if (node?.kind === 'office' && node.officeId)
+            selection = { kind: 'office', id: node.officeId };
+        else if ((node?.kind === 'room' || node?.kind === 'department') && node.departmentId)
+            selection = { kind: 'department', id: node.departmentId };
+        else if (node?.kind === 'employee' && node.employeeId && !node.contractId)
+            selection = { kind: 'employee', id: node.employeeId };
+        return { snapshot: officeState, selection, focus: ffFocus,
+            writable: !workspaceReadOnly() && workspaceAvailable() && Boolean(bridge?.officeCommand),
+            unavailableReason: workspaceReadOnly() ? 'The example workspace is read-only. Connect your owner workspace to create records.' : 'Load a writable workspace before creating records.' };
+    };
+    officeKitPanel = mountOfficeKit(kitSurface, {
+        context: kitContext,
+        onDraft: addToDonnaDraft,
+        onCreateCommand: async (command) => {
+            if (!kitContext().writable)
+                throw new Error('Office Kit needs a connected owner workspace.');
+            setStatus($('workspace-action-status'), 'Saving the reviewed office element…');
+            try {
+                const snapshot = await workspaceCommand(command, '');
+                setStatus($('workspace-action-status'), 'Workspace response received. Office Kit is checking the new identity and scope.');
+                return snapshot;
+            }
+            catch (error) {
+                setStatus($('workspace-action-status'), 'Creation is unconfirmed. Inspect Office Kit before another request.');
+                throw error;
+            }
+        },
+        onOpen: (id, selection) => {
+            if (!selection) {
+                endlessWorkspace?.open(id, { nearCamera: true });
+                return;
+            }
+            // Follow the confirmed new identity, never whichever scope happened to
+            // become active while a create request was in flight.
+            let destination = null;
+            if (selection.kind === 'company') {
+                const company = officeState?.companies.find(item => item.id === selection.id);
+                if (company)
+                    destination = { kind: 'company', companyId: company.id };
+            }
+            else if (selection.kind === 'office') {
+                const office = officeState?.offices.find(item => item.id === selection.id);
+                if (office)
+                    destination = { kind: 'office', companyId: office.companyId, officeId: office.id };
+            }
+            else if (selection.kind === 'department') {
+                const department = officeState?.departments.find(item => item.id === selection.id);
+                if (department)
+                    destination = { kind: 'department', companyId: department.companyId, officeId: department.officeId, departmentId: department.id };
+            }
+            else {
+                const employee = officeState?.employees.find(item => item.id === selection.id);
+                if (employee?.companyId)
+                    destination = employee.officeId
+                        ? employee.departmentId ? { kind: 'department', companyId: employee.companyId, officeId: employee.officeId, departmentId: employee.departmentId }
+                            : { kind: 'office', companyId: employee.companyId, officeId: employee.officeId }
+                        : { kind: 'company', companyId: employee.companyId };
+            }
+            if (!destination) {
+                setStatus($('workspace-action-status'), 'The created record is not in the current snapshot. Refresh before opening its workspace.', 'error');
+                throw new Error('Refresh the created record before opening its workspace.');
+            }
+            const confirmedDestination = destination;
+            return ffTransitionScope(confirmedDestination, null).then(ok => {
+                if (!ok || !ffActionFocusStillCurrent(confirmedDestination))
+                    throw new Error('The destination was not confirmed. Select the saved record again.');
+                endlessWorkspace?.open(id, { nearCamera: true });
+                if (id === 'crew' && selection.kind === 'employee')
+                    focusCanvasCrewEmployee(selection.id);
+            });
+        },
+    });
+    add('office-kit', 'Office Kit · create & duplicate', kitSurface, 'Office', 780, 740);
+    window.addEventListener('beforeunload', () => { officeKitPanel?.destroy(); officeKitPanel = null; }, { once: true });
     const hardwareSurface = textElement('section', '', 'canvas-hardware-studio');
     const hardwareWorkbench = mountHardwareWorkbench(hardwareSurface, { onDraft: addToDonnaDraft, projectSourceUrl: 'https://github.com/occult-kranti/engineering-intelligence-atlas/tree/feat/reference-room-companies/projects/atech-hardware-studio/examples/blueprint-light' });
     add('hardware-studio', 'Hardware Studio', hardwareSurface, 'Companies', 1140, 800);
@@ -5452,6 +5624,8 @@ function initEndlessWorkspace() {
         }
     }
     const panelChanged = (id, open) => {
+        if (id === 'office-kit' && open)
+            officeKitPanel?.refresh();
         if (id === 'game-studio') {
             if (open && !gameFrame.hasAttribute('src'))
                 gameFrame.src = bridge?.transport === 'cloud-browser' ? '/studios/threejs/index.html' : new URL('./studios/threejs/index.html', location.href).href;
@@ -5491,6 +5665,12 @@ function initEndlessWorkspace() {
     for (const panel of panels)
         if (endlessWorkspace.isOpen(panel.id))
             panelChanged(panel.id, true);
+    const kitOpen = textElement('button', 'Office Kit', 'ff-nav-btn');
+    kitOpen.type = 'button';
+    kitOpen.id = 'office-kit-open';
+    kitOpen.title = 'Create a company, office or department; prepare a reviewed structural copy.';
+    kitOpen.addEventListener('click', () => endlessWorkspace?.open('office-kit', { nearCamera: true }));
+    document.querySelector('.ff-surface-nav')?.append(kitOpen);
     document.body.classList.add('endless-canvas');
     const brand = document.querySelector('.sidebar .brand');
     if (brand)

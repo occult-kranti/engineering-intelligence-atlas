@@ -31,6 +31,11 @@
   --danger-soft: #492C32;
   --info: #B6C7B5;
   --info-soft: #303D39;
+  --desk-ready: #B7D1E8;
+  --desk-working: #A5D6A9;
+  --desk-review: #E8C676;
+  --desk-blocked: #FFAA97;
+  --desk-off: #B5BDB7;
   --grid-minor: #1D2728;
   --grid-major: #2C3838;
   --connection: #9FAE98;
@@ -76,6 +81,11 @@
   --danger-soft: #FBE8E3;
   --info: #425F4A;
   --info-soft: #DCE4D2;
+  --desk-ready: #365E7B;
+  --desk-working: #33613A;
+  --desk-review: #795618;
+  --desk-blocked: #9B352A;
+  --desk-off: #596352;
   --grid-minor: #DDDCD0;
   --grid-major: #C9CBBC;
   --connection: #59745D;
@@ -162,6 +172,11 @@
     --danger-soft: Canvas;
     --info: CanvasText;
     --info-soft: Canvas;
+    --desk-ready: CanvasText;
+    --desk-working: CanvasText;
+    --desk-review: CanvasText;
+    --desk-blocked: CanvasText;
+    --desk-off: CanvasText;
     --connection: CanvasText;
     --grid-minor: Canvas;
     --grid-major: Canvas;

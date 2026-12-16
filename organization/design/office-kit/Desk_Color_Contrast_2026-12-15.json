@@ -1,0 +1,166 @@
+{
+  "method": "sRGB relative luminance on declared solid color tokens; not rendered visual acceptance",
+  "pairs": [
+    {
+      "theme": "blueprint",
+      "foreground": "desk-ready",
+      "foregroundHex": "#B7D1E8",
+      "background": "surface",
+      "backgroundHex": "#20282A",
+      "contrastRatio": 9.51
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-ready",
+      "foregroundHex": "#B7D1E8",
+      "background": "canvas",
+      "backgroundHex": "#111719",
+      "contrastRatio": 11.46
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-working",
+      "foregroundHex": "#A5D6A9",
+      "background": "surface",
+      "backgroundHex": "#20282A",
+      "contrastRatio": 9.147
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-working",
+      "foregroundHex": "#A5D6A9",
+      "background": "canvas",
+      "backgroundHex": "#111719",
+      "contrastRatio": 11.023
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-review",
+      "foregroundHex": "#E8C676",
+      "background": "surface",
+      "backgroundHex": "#20282A",
+      "contrastRatio": 9.132
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-review",
+      "foregroundHex": "#E8C676",
+      "background": "canvas",
+      "backgroundHex": "#111719",
+      "contrastRatio": 11.005
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-blocked",
+      "foregroundHex": "#FFAA97",
+      "background": "surface",
+      "backgroundHex": "#20282A",
+      "contrastRatio": 8.187
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-blocked",
+      "foregroundHex": "#FFAA97",
+      "background": "canvas",
+      "backgroundHex": "#111719",
+      "contrastRatio": 9.866
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-off",
+      "foregroundHex": "#B5BDB7",
+      "background": "surface",
+      "backgroundHex": "#20282A",
+      "contrastRatio": 7.815
+    },
+    {
+      "theme": "blueprint",
+      "foreground": "desk-off",
+      "foregroundHex": "#B5BDB7",
+      "background": "canvas",
+      "backgroundHex": "#111719",
+      "contrastRatio": 9.417
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-ready",
+      "foregroundHex": "#365E7B",
+      "background": "surface",
+      "backgroundHex": "#FFFDF5",
+      "contrastRatio": 6.774
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-ready",
+      "foregroundHex": "#365E7B",
+      "background": "canvas",
+      "backgroundHex": "#E8E5DA",
+      "contrastRatio": 5.47
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-working",
+      "foregroundHex": "#33613A",
+      "background": "surface",
+      "backgroundHex": "#FFFDF5",
+      "contrastRatio": 7.082
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-working",
+      "foregroundHex": "#33613A",
+      "background": "canvas",
+      "backgroundHex": "#E8E5DA",
+      "contrastRatio": 5.719
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-review",
+      "foregroundHex": "#795618",
+      "background": "surface",
+      "backgroundHex": "#FFFDF5",
+      "contrastRatio": 6.531
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-review",
+      "foregroundHex": "#795618",
+      "background": "canvas",
+      "backgroundHex": "#E8E5DA",
+      "contrastRatio": 5.274
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-blocked",
+      "foregroundHex": "#9B352A",
+      "background": "surface",
+      "backgroundHex": "#FFFDF5",
+      "contrastRatio": 7.022
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-blocked",
+      "foregroundHex": "#9B352A",
+      "background": "canvas",
+      "backgroundHex": "#E8E5DA",
+      "contrastRatio": 5.671
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-off",
+      "foregroundHex": "#596352",
+      "background": "surface",
+      "backgroundHex": "#FFFDF5",
+      "contrastRatio": 6.19
+    },
+    {
+      "theme": "drafting",
+      "foreground": "desk-off",
+      "foregroundHex": "#596352",
+      "background": "canvas",
+      "backgroundHex": "#E8E5DA",
+      "contrastRatio": 4.998
+    }
+  ],
+  "minimumRatio": 4.998
+}

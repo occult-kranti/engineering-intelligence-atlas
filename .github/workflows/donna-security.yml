@@ -51,6 +51,7 @@ jobs:
           cd desktop-shell
           node tests/renderer-behavior.mjs
           node --test tests/control-session-panel.mjs
+          node --test tests/office-kit-panel.mjs
       - name: Verify source manifests and department skill revisions
         run: |
           python3 -m unittest discover -s scripts -p 'test_backup_verify.py' -v

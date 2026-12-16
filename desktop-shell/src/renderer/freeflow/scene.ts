@@ -21,6 +21,7 @@ import {
   type Camera, type Rect, type Size, DEFAULT_CAMERA, cameraTransform, normalizeCamera, visibleRect,
 } from './camera.js';
 import type { FreeflowScene, SceneNode, SceneThread } from './model.js';
+import { readDeskStatus, type DeskStatus } from './desk-status.js';
 
 export const RICH_NODE_BUDGET = 240;
 export const THREAD_BUDGET = 160;
@@ -89,6 +90,11 @@ export function describeNode(n: SceneNode): string {
   if (n.subtitle) bits.push(n.subtitle);
   if (n.kind === 'room') bits.push(typeof md['assignment'] === 'string' ? (md['assignment'] as string) : (n.departmentId ? 'Department unavailable' : 'Unassigned department'));
   if (n.status) bits.push(`status ${n.status}`);
+  const desk = readDeskStatus(md);
+  if (desk) {
+    bits.push(desk.availabilityLabel, desk.workDetail, desk.reviewLabel, `Worker observation ${desk.connection}`);
+    if (desk.live && desk.workState !== 'working') bits.push('The worker also reports an active job.');
+  }
   if (typeof md['heatLabel'] === 'string') bits.push(md['heatLabel']);
   const c = countsText(n);
   if (c) bits.push(c);
@@ -160,6 +166,45 @@ function buildNode(n: SceneNode): HTMLElement {
   return e;
 }
 
+/** Small vector monitor keeps the existing furniture grammar and real initials. */
+function deskMonogram(monogram: string): HTMLElement {
+  const wrap = el('div', 'ff-node-monogram ff-desk-monitor');
+  wrap.setAttribute('aria-hidden', 'true');
+  const icon = svg('svg', { class: 'ff-desk-monitor-svg', viewBox: '0 0 36 32', 'aria-hidden': 'true', focusable: 'false' });
+  icon.append(svg('rect', { class: 'ff-desk-case', x: '2', y: '2', width: '32', height: '23', rx: '3', fill: 'none' }),
+    svg('rect', { class: 'ff-desk-screen', x: '5', y: '5', width: '26', height: '16', rx: '1', fill: 'none' }),
+    svg('path', { class: 'ff-desk-stand', d: 'M18 25v5M11 30h14', fill: 'none' }));
+  wrap.append(icon, el('span', 'ff-desk-initials', monogram));
+  return wrap;
+}
+
+function applyDeskAttributes(e: HTMLElement, desk: DeskStatus | null): void {
+  if (!desk) {
+    for (const key of ['deskAvailability', 'deskWorkState', 'deskReview', 'deskLive', 'deskConnection']) delete e.dataset[key];
+    return;
+  }
+  e.dataset.deskAvailability = desk.availability;
+  e.dataset.deskWorkState = desk.workState;
+  e.dataset.deskReview = desk.review;
+  e.dataset.deskLive = String(desk.live);
+  e.dataset.deskConnection = desk.connection;
+}
+
+/** Visible in both LOD modes; the parent accessible name carries full evidence. */
+function appendDeskStatus(paper: HTMLElement, desk: DeskStatus): void {
+  const row = el('div', 'ff-desk-status');
+  row.setAttribute('aria-hidden', 'true');
+  const power = el('span', 'ff-desk-power', desk.availability === 'on' ? 'On' : desk.availability === 'off' ? 'Off' : desk.availability === 'ended' ? 'Ended' : '?');
+  power.title = `${desk.availabilityLabel}. Assignment availability only; no computer or GPU power control.`;
+  const work = el('span', 'ff-desk-work', desk.workLabel);
+  work.title = desk.workDetail;
+  row.append(power, work); paper.append(row);
+  if (desk.review === 'required') {
+    const badge = el('span', 'ff-desk-review-badge', `! ${desk.reviewCount}`);
+    badge.title = desk.reviewLabel; badge.setAttribute('aria-hidden', 'true'); paper.append(badge);
+  }
+}
+
 const HEAT_LEVELS = new Set(['0', '1', '2', '3', '4', 'unknown', 'off']);
 
 function heatOf(n: SceneNode): { level: string; label: string; metric: string } | null {
@@ -203,6 +248,8 @@ function fillNode(e: HTMLElement, n: SceneNode, lod: 'rich' | 'simple', selected
   if (n.kind === 'restricted') e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
   e.tabIndex = tabStop ? 0 : -1;
   const paper = e.firstElementChild as HTMLElement;
+  const desk = readDeskStatus(n.metadata);
+  applyDeskAttributes(e, desk);
   const hk = heatOf(n);
   const assign = typeof n.metadata['assignment'] === 'string' ? (n.metadata['assignment'] as string) : (n.departmentId ? 'Department unavailable' : 'Unassigned department');
   const key = `${e.getAttribute('aria-label')}|${assign}|${n.departmentId ?? ''}|${n.label}|${n.subtitle}|${n.status}|${countsText(n)}|${lod}|${n.rect.width}x${n.rect.height}|${hk ? `${hk.level}/${hk.label}/${hk.metric}` : 'noheat'}|${n.blueprintPreview ? JSON.stringify(n.blueprintPreview) : ''}`;
@@ -240,10 +287,11 @@ function fillNode(e: HTMLElement, n: SceneNode, lod: 'rich' | 'simple', selected
     if (n.subtitle) paper.appendChild(el('div', 'ff-node-sub', n.subtitle));
     if (n.kind === 'employee' || n.kind === 'reference') {
       const mono = n.metadata['monogram'];
-      paper.insertBefore(el('div', 'ff-node-monogram', typeof mono === 'string' ? mono : '?'), title);
+      const label = typeof mono === 'string' ? mono : '?';
+      paper.insertBefore(desk ? deskMonogram(label) : el('div', 'ff-node-monogram', label), title);
     }
     const state = n.kind === 'folio' && n.status === 'active' ? `Company ${Number(n.metadata['seatIndex'] ?? 0) + 1}` : n.status;
-    paper.appendChild(el('div', 'ff-node-status', state));
+    if (!desk) paper.appendChild(el('div', 'ff-node-status', state));
     const c = countsText(n);
     if (c && lod === 'rich') paper.appendChild(el('div', 'ff-node-counts', c));
     if (n.kind === 'folio' || n.kind === 'office' || n.kind === 'room') {
@@ -252,6 +300,7 @@ function fillNode(e: HTMLElement, n: SceneNode, lod: 'rich' | 'simple', selected
       paper.appendChild(open);
     }
   }
+  if (desk) appendDeskStatus(paper, desk);
   applyHeat(e, paper, n, lod);
 }
 

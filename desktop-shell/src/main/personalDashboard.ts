@@ -6,7 +6,7 @@ import path from 'node:path';
 export interface DashboardOptions { rendererRoot: string; dispatch: (method: string, args: unknown[]) => Promise<unknown> | unknown }
 export const STATIC_ASSETS = Object.freeze(['chrome.html','chrome.css','chrome.js','browser-bridge.js','studio-tokens.css','office-signals.js','freeflow.css','model-pool.js',
   'canvas-craft.css','hardware-workbench.css','hardware-workbench.js','resource-library.css','control-sessions/panel.js',
-  ...['camera','layout','model','threads','scene','controls','a11y-list','inspector','studio','canvas-workspace','donna-team','member','universe','workspace','intake','staffing-plan','manage'].map(n=>`freeflow/${n}.js`),
+  ...['camera','layout','model','threads','scene','controls','a11y-list','inspector','studio','canvas-workspace','donna-team','desk-status','office-kit','office-kit-panel','member','universe','workspace','intake','staffing-plan','manage'].map(n=>`freeflow/${n}.js`),
   ...['core.js','graphMemory.js','model.js','office-types.js','panel.js','panel.css'].map(n=>`brain/${n}`),
   ...['budget','catalog','model','panel'].map(n=>`resource-library/${n}.js`),
   ...['index.html','studio.css','studio.mjs','core.mjs','assets/reference-observatory.html','vendor/three.module.min.js','vendor/THREE-LICENSE','README.md','LICENSE','VALIDATION.md'].map(n=>`studios/threejs/${n}`)]);

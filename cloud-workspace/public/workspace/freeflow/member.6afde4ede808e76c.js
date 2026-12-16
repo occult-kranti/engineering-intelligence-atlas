@@ -1,6 +1,6 @@
 /** Read-only visitor canvas. Accepts the member DTO, never the native owner snapshot.
  * Network, identity validation, membership expiry and proposals remain with the host page. */
-import { mountStudio } from './studio.e09a34b8e4243ecc.js';
+import { mountStudio } from './studio.ea7e0278ee1a1d9b.js';
 const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const rows = (v, limit) => Array.isArray(v) ? v.filter(object).slice(0, limit) : [];
 const text = (v, max = 200) => typeof v === 'string' ? v.slice(0, max) : '';

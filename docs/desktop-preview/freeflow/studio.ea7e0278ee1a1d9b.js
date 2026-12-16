@@ -11,12 +11,12 @@
 //   studio.destroy()
 // Heat: callback returns per-node { level: 0..4, label, metric? } or null (shown as unknown).
 import { fitBounds, normalizeCamera, worldToScreen, isVisible, screenToWorld } from './camera.457a3ca4fd1e3c65.js';
-import { buildUniverse } from './universe.c51a204838c9b47b.js';
+import { buildUniverse } from './universe.a76869185622fbe1.js';
 import { loadCameraPref, mountControls } from './controls.6c09b8861f669efa.js';
-import { buildScene } from './model.21b07fb6c63ec187.js';
-import { mountScene } from './scene.0d9d3a2c7c382dda.js';
+import { buildScene } from './model.87f06be3b5611e6d.js';
+import { mountScene } from './scene.52889b81b33ce98d.js';
 import { mountA11yList } from './a11y-list.c972998eb8ad6bc6.js';
-import { mountInspector } from './inspector.2ad19899cbf7dd2d.js';
+import { mountInspector } from './inspector.6baa83b465d97843.js';
 const WARN_VISIBLE = 3;
 function focusKey(f) {
     return f.kind === 'portfolio' ? 'portfolio' : f.kind === 'company' ? `c:${f.companyId}` : f.kind === 'office' ? `o:${f.companyId}:${f.officeId}` : `d:${f.companyId}:${f.officeId}:${f.departmentId}`;
@@ -195,7 +195,9 @@ export function mountStudio(host, options) {
             return;
         }
         fitPending = false;
-        const base = options.continuousCanvas ? normalizeCamera({ ...sceneR.getCamera(), pitch: focus.kind === 'portfolio' ? 26 : 0, yaw: focus.kind === 'portfolio' ? -3 : 0 }) : sceneR.getCamera();
+        // The office starts as a readable orthographic plan. Explicit user camera
+        // preferences are restored above; fitting a new scope never adds a tilt.
+        const base = options.continuousCanvas ? normalizeCamera({ ...sceneR.getCamera(), pitch: 0, yaw: 0 }) : sceneR.getCamera();
         const c = fitBounds(base, sceneR.getViewport(), focusBounds ?? scene.bounds, options.continuousCanvas ? 90 : 24);
         cams.set(currentKey, c);
         sceneR.setCamera(c);
@@ -441,6 +443,7 @@ export function mountStudio(host, options) {
             }
         },
         setCapabilities(fn) { capsFn = fn; inspector.setCapabilities(fn); },
+        getSelection() { return selectedId && scene ? scene.nodes.find(n => n.id === selectedId) ?? null : null; },
         destroy() {
             if (destroyed)
                 return;

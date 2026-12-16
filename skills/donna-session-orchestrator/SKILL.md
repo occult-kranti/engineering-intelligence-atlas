@@ -44,6 +44,20 @@ acceptance checks, dependencies, authorized actions, token/time/cost bounds and
 termination condition. Submit through the existing scoped native path when the
 session permits it; never invent a new provider or shell execution path.
 
+## Build and reuse the office
+
+Use the [Office Kit workflow](references/office-kit.md) for reusable companies,
+offices, departments, desk definitions and scoped sub-Donnas. Keep the office
+on its continuous top-view canvas. Separate fresh native records, reviewed
+structural-copy proposals and existing scope assistants. A duplicated layout
+does not duplicate identity, authority, live jobs, credentials or history.
+
+Read desk availability separately from work and connection evidence. On means
+an available assignment; Off means paused. Preserve a needs-review marker even
+when paused. Only a fresh worker receipt can support live Working; an older
+saved running record must remain labelled as recorded. Use the existing native
+pause/resume commands within authority, not a GPU or operating-system action.
+
 ## Execute, verify and hand off
 
 Observe actual status and receipts. A `local`, `vastai` or `remote` session label

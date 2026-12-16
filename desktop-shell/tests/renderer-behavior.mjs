@@ -317,6 +317,66 @@ const staff=sc.describeNode({...base,subtitle:'Reviewer',status:'contracted',emp
 check(staff.startsWith('Contracted staff reference'),'real contract reference keeps staff label');
 lw.close();
 }
+// Office Kit integration uses the compiled host and fixture bridge. No live native calls.
+{
+const kitDom=await makeDom(true,undefined,'?company=fixture-company',w=>{
+  const office=w.__atlasFixture.office,base=office.employees[0];
+  office.employees.push({...base,id:'assistant-company',name:'Company Sub-Donna',companyId:'fixture-company'},
+    {...base,id:'assistant-office',name:'Office Sub-Donna',companyId:'fixture-company',officeId:'fixture-office'});
+  office.blueprints[0].desks.push({id:'company-assistant-desk',roomId:'fixture-room',employeeId:'assistant-company',x:.25,y:.35});
+});
+const kw=kitDom.window,kd=kw.document,kf=kw.__atlasFixture,ke=id=>kd.getElementById(id);
+const ka=action=>kd.querySelector(`[data-kit-action="${action}"]`),kfield=key=>kd.querySelector(`[data-kit-field="${key}"]`);
+const kpanel=id=>kd.querySelector(`.canvas-panel[data-panel-id="${id}"]`);
+const kcommands=()=>kf.calls.filter(call=>call.name==='officeCommand');
+const kreview=async()=>{kd.querySelector('[data-kit-form="configure"]').dispatchEvent(new kw.Event('submit',{bubbles:true,cancelable:true}));await flush();};
+const kset=(key,value)=>{kfield(key).value=value;kfield(key).dispatchEvent(new kw.Event('input',{bubbles:true}));};
+ke('office-office-select').value='fixture-office';ke('office-office-select').dispatchEvent(new kw.Event('change',{bubbles:true}));await flush();
+const placedCompanyDesk=kd.querySelector('.ff-list-button[data-node-id$="employee:fixture-company:assistant-company"]');
+check(Boolean(placedCompanyDesk),'a placed company-wide assistant remains reachable through the office navigator');placedCompanyDesk.click();await flush();
+const deskButton=label=>Array.from(kd.querySelectorAll('.ff-inspector-actions button')).find(button=>button.textContent===label);
+const pauseCompanyDesk=deskButton('Pause desk');check(pauseCompanyDesk&&!pauseCompanyDesk.disabled,'a placed company-wide desk exposes a valid pause action');pauseCompanyDesk.click();await flush();
+check(kcommands().at(-1)?.args.action==='pause_employee'&&kcommands().at(-1)?.args.employeeId==='assistant-company','placed company-wide desk pause reaches its exact native employee');
+deskButton('Resume desk').click();await flush();check(kcommands().at(-1)?.args.action==='resume_employee','placed company-wide desk resume restores availability without a GPU action');
+const staleDeskButton=deskButton('Pause desk');kf.office.blueprints[0].desks=[];ke('office-refresh').click();await flush();const beforeStaleDesk=kcommands().length;
+staleDeskButton.dispatchEvent(new kw.Event('click'));await flush();check(kcommands().length===beforeStaleDesk,'a stale placed desk action is refused after its current blueprint placement disappears');
+ke('office-kit-open').click();await flush();
+check(!kpanel('office-kit').hidden&&kd.querySelector('.ff-world').contains(kpanel('office-kit')),'Office Kit opens as a live surface in the same infinite world');
+check(kd.querySelectorAll('[data-kit-element]').length===5,'Office Kit exposes five reusable native elements');
+const beforeKit=kcommands().length;ke('chat-message').value='Preserve this unsent office brief';
+ka('choose-company').click();kset('name','Reusable studio');await kreview();
+check(!ka('create').hidden&&!ka('create').disabled,'reviewed new company offers the native creation control');
+ka('draft').click();await flush();
+check(ke('chat-message').value.startsWith('Preserve this unsent office brief')&&ke('chat-message').value.includes('Reusable studio'),'Office Kit appends its bounded proposal to the existing Donna draft');
+check(kcommands().length===beforeKit&&!kf.office.jobs.length&&!kf.office.goals.length,'drafting an Office Kit proposal neither sends chat nor starts work');
+for(const target of ['workspace-blueprint','workspace-whiteboard','workspace-decisions','brain','office-people','crew']){
+  ka(`open-${target}`).click();await flush();check(!kpanel(target).hidden,`Office Kit auxiliary control opens the actual ${target} surface`);
+}
+ka('edit').click();ka('choose').click();ka('choose-sub-donna').click();await kreview();
+check(ka('create').hidden&&!ka('next').hidden,'Sub-Donna review reuses the permanent scope assistant');
+ka('next').click();await flush();
+check(ke('canvas-crew-actor').value==='crew:office-assistant:fixture-office','Sub-Donna continuation selects the exact office assistant, not the prior Donna actor');
+check(kd.activeElement?.dataset.employeeId==='assistant-office','Sub-Donna continuation focuses the exact assistant row');
+kf.office.employees.find(employee=>employee.id==='assistant-office').status='paused';ke('office-refresh').click();await flush();
+check(ke('canvas-crew-actor').value===''&&ke('canvas-crew-submit').disabled,'a paused preferred assistant does not fall through to another principal');
+kf.office.employees=kf.office.employees.filter(employee=>employee.id!=='assistant-office');ke('office-refresh').click();await flush();
+check(ke('canvas-crew-actor').value===''&&ke('canvas-crew-submit').disabled,'a disappearing preferred assistant cannot silently select Donna on refresh');
+ke('canvas-crew-actor').value='crew:donna:donna';ke('canvas-crew-actor').dispatchEvent(new kw.Event('change',{bubbles:true}));
+check(!ke('canvas-crew-submit').disabled,'explicit user actor selection restores the scoped action form');
+ke('office-kit-open').click();ka('choose-company').click();kset('name','Unconfirmed company');await kreview();
+let queuedKitCalls=0;kw.desktopBridge.officeCommand=async()=>{queuedKitCalls++;return{ok:true,snapshot:JSON.parse(JSON.stringify(kf.office)),queued:true,commandId:'unconfirmed-kit'};};
+ka('create').click();await flush();
+check(queuedKitCalls===1&&ka('create').disabled&&ka('draft').disabled,'queued Office Kit creation latches both submission controls');
+check(kd.querySelector('[data-kit-status]').textContent.includes('not confirmed')&&!ke('workspace-action-status').textContent.includes('created'),'the host does not announce creation before Office Kit verifies a fresh receipt');
+ka('create').dispatchEvent(new kw.Event('click'));await flush();check(queuedKitCalls===1,'synthetic retry cannot duplicate a queued Office Kit creation');
+kitDom.window.close();
+const preview=await makeDom(true,'public-preview'),pd=preview.window.document;
+pd.getElementById('office-kit-open').click();await flush();pd.querySelector('[data-kit-action="choose-company"]').click();
+check(pd.querySelector('[data-kit-action="review"]').disabled&&pd.querySelector('[data-kit-field="name"]').disabled,'public preview cannot prepare or create owner records');
+pd.querySelector('[data-kit-action="open-workspace-blueprint"]').click();await flush();
+check(!pd.querySelector('.canvas-panel[data-panel-id="workspace-blueprint"]').hidden,'read-only Office Kit keeps existing tool navigation usable');
+preview.window.close();
+}
 // Endless-canvas integration: existing forms, Donna options and authority are live world elements.
 {
 const dd=await makeDom(true,undefined,'?company=fixture-company');const dw=dd.window,ddoc=dw.document,df=dw.__atlasFixture;const de=(id)=>ddoc.getElementById(id);

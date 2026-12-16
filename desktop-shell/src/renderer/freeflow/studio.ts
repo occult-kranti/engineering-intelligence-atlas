@@ -41,6 +41,8 @@ export interface Studio {
   setCapabilities(fn: ((spec: InspectorActionSpec) => StudioActionState) | null): void;
   getCamera(): Camera;
   getViewport(): Size;
+  /** Current saved object selection, for contextual tools; never grants scope. */
+  getSelection(): Readonly<SceneNode> | null;
   setCamera(camera: Camera): void;
   stopMotion(): void;
   showCanvas(): void;
@@ -193,7 +195,9 @@ export function mountStudio(host: HTMLElement, options: StudioOptions): Studio {
     if (saved) { fitPending = false; const c = normalizeCamera(saved); cams.set(currentKey, c); sceneR.setCamera(c); controls.sync(); return; }
     if (!active || !canvasShown || listMode || !realCanvas()) { fitPending = true; return; }
     fitPending = false;
-    const base = options.continuousCanvas ? normalizeCamera({ ...sceneR.getCamera(), pitch: focus.kind === 'portfolio' ? 26 : 0, yaw: focus.kind === 'portfolio' ? -3 : 0 }) : sceneR.getCamera();
+    // The office starts as a readable orthographic plan. Explicit user camera
+    // preferences are restored above; fitting a new scope never adds a tilt.
+    const base = options.continuousCanvas ? normalizeCamera({ ...sceneR.getCamera(), pitch: 0, yaw: 0 }) : sceneR.getCamera();
     const c = fitBounds(base, sceneR.getViewport(), focusBounds ?? scene.bounds as Rect, options.continuousCanvas ? 90 : 24);
     cams.set(currentKey, c);
     sceneR.setCamera(c);
@@ -380,6 +384,7 @@ export function mountStudio(host: HTMLElement, options: StudioOptions): Studio {
       if (a) { tryFit(); if (fitPending) requestAnimationFrame(() => { if (!destroyed && fitPending) tryFit(); }); }
     },
     setCapabilities(fn) { capsFn = fn; inspector.setCapabilities(fn); },
+    getSelection() { return selectedId && scene ? scene.nodes.find(n => n.id === selectedId) ?? null : null; },
     destroy() {
       if (destroyed) return;
       destroyed = true;

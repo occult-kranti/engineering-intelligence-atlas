@@ -156,8 +156,8 @@ describe('freeflow studio (mounted)', () => {
     const snap = small();
     m.studio.update(snap, { kind: 'portfolio' });
     const fitted = m.studio.getCamera();
-    expect(fitted.pitch).toBe(26);
-    expect(fitted.yaw).toBe(-3);
+    expect(fitted.pitch).toBe(0);
+    expect(fitted.yaw).toBe(0);
     const bounds = buildUniverse(snap, { kind: 'portfolio' }).focusBounds;
     for (const x of [bounds.x, bounds.x + bounds.width]) for (const y of [bounds.y, bounds.y + bounds.height]) {
       const point = worldToScreen(fitted, m.studio.getViewport(), { x, y });

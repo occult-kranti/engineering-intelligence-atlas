@@ -2,6 +2,7 @@
 // Structural readonly snapshot types mirror shared/office.ts; no runtime shared imports.
 import { cmp, gridColumns, looksNormalized, packGrid, unionBounds } from './layout.a2beae2ddc99ac8a.js';
 import { projectThread, sortThreads } from './threads.fb21bcd42ffa67d5.js';
+import { deriveDeskStatus, deskStatusMetadata } from './desk-status.d086ed528bfd4c9b.js';
 const FOLIO_W = 360, FOLIO_H = 240, GAP = 60;
 const SHEET_W = 900, SHEET_H = 640;
 const SCALE_W = 860, SCALE_H = 440; // normalized room extents inside an office sheet
@@ -104,7 +105,7 @@ function employeeNode(e, parentId, rect, companyId, jobs, extra = {}) {
 export function buildScene(snapshot, focus) {
     const warnings = [];
     const companies = byId(snapshot.companies);
-    const jobs = byId(snapshot.jobs);
+    const jobs = byId(Array.isArray(snapshot.jobs) ? snapshot.jobs : undefined);
     if (focus.kind === 'portfolio')
         return applyMemberAccess(portfolioScene(snapshot, companies, jobs, warnings), snapshot);
     const company = companies.find((c) => c.id === focus.companyId);
@@ -619,6 +620,39 @@ function companyScene(snap, company, focus, jobs, warnings) {
     }
     const safeThreads = threads.filter((t) => nodeIds.has(t.fromId) && nodeIds.has(t.toId));
     const cj = jobs.filter((j) => j.companyId === cid);
+    // Project assignment availability independently of work and source review.
+    // Index once, and scope contracted desks to their actual recipient contract.
+    const deskJobs = new Map();
+    const officeStatuses = new Map(offices.map(office => [office.id, office.status]));
+    for (const job of cj) {
+        const group = deskJobs.get(job.employeeId) ?? [];
+        group.push(job);
+        deskJobs.set(job.employeeId, group);
+    }
+    for (const node of nodes) {
+        if (node.kind !== 'employee' && !(node.kind === 'reference' && node.contractId))
+            continue;
+        const employee = node.employeeId ? empById.get(node.employeeId) : undefined;
+        if (!employee)
+            continue;
+        const assignedJobs = deskJobs.get(employee.id) ?? [];
+        const ownJobs = node.contractId ? assignedJobs.filter(job => job.serviceContractId === node.contractId) : assignedJobs;
+        // A local company-wide employee can have a desk in any company office.
+        // Visual placement does not narrow its assignment. Contract references,
+        // however, describe work in their explicit recipient scope.
+        const localAssignment = node.kind === 'employee' && employee.companyId === cid;
+        const scopeOfficeId = localAssignment ? employee.officeId : node.officeId;
+        const scopeDepartmentId = localAssignment ? employee.departmentId : node.departmentId;
+        const scopePaused = company.status === 'paused'
+            || !!scopeOfficeId && officeStatuses.get(scopeOfficeId) === 'paused'
+            || !!scopeDepartmentId && departmentById.get(scopeDepartmentId)?.status === 'paused';
+        const status = deriveDeskStatus({ companyId: cid, employeeId: employee.id, assignment: employee.status,
+            scopePaused, jobs: Array.isArray(snap.jobs) ? ownJobs : undefined, sourceReviews: snap.sourceReviews, runtime: snap.deskRuntime });
+        Object.assign(node.metadata, deskStatusMetadata(status), {
+            // UI affordance only: the host and native command must check current authority.
+            deskControllable: snap.access?.mode !== 'member' && node.kind === 'employee' && employee.companyId === cid && employee.id !== 'donna',
+        });
+    }
     const costed = cj.filter((j) => j.usage && j.costStatus && j.costStatus !== 'none');
     const isRef = (n) => n.kind === 'reference' && !n.metadata['portal'] && !n.metadata['globalAssistant'] && !n.metadata['serviceHost'];
     return {

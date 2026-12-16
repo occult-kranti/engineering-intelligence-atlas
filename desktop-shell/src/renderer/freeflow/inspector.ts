@@ -2,9 +2,11 @@
 // plus host capability data. No bridge calls. All text via textContent.
 
 import type { FreeflowScene, SceneNode, SceneThread } from './model.js';
+import { readDeskStatus } from './desk-status.js';
 
 export type StudioActionKind =
   | 'chat' | 'jobs' | 'roadmap' | 'whiteboard' | 'ownership' | 'manage' | 'new-job'
+  | 'pause-desk' | 'resume-desk'
   | 'new-company' | 'new-office' | 'new-department' | 'hire' | 'services' | 'settings';
 
 export interface StudioActionContext {
@@ -101,6 +103,13 @@ export function rowsForNode(n: SceneNode, scene: FreeflowScene | null = null): A
     other: 'Reference',
   };
   const rows: Array<[string, string]> = [['Kind', n.kind === 'reference' ? kindLabel[sub]! : n.kind], ['Status', n.status]];
+  const desk = readDeskStatus(m);
+  if (desk) {
+    rows.push(['Desk availability', `${desk.availabilityLabel}. This controls the assignment, not computer or GPU power.`],
+      ['Desk work', `${desk.workLabel}. ${desk.workDetail}`], ['Review evidence', desk.reviewLabel],
+      ['Worker observation', desk.connection === 'current' ? 'Recent worker-status receipt; model and GPU readiness are separate.'
+        : desk.connection === 'stale' ? 'Stale. Saved job status is not a live execution claim.' : 'Unavailable. Saved records remain inspectable.']);
+  }
   if (n.subtitle) rows.push(['Role / note', n.subtitle]);
   if (n.kind === 'employee' || n.kind === 'reference') {
     if (sub === 'portal') {
@@ -176,7 +185,16 @@ export function actionsForNode(n: SceneNode): InspectorActionSpec[] {
     case 'office': return [a('chat', 'Chat in office'), a('jobs', 'Jobs'), a('new-department', 'Add department'), a('manage', 'Manage office'), a('hire', 'Hire')];
     case 'department': return [a('chat', 'Chat in department'), a('jobs', 'Jobs'), a('new-job', 'New job'), a('manage', 'Manage department'), a('hire', 'Hire')];
     case 'room': return [a('chat', 'Chat in room scope'), a('new-job', 'New job'), a('manage', 'Manage department'), a('hire', 'Hire')];
-    case 'employee': return [a('chat', 'Ask this employee'), a('jobs', 'Linked jobs'), a('new-job', 'Assign job'), a('ownership', 'Ownership'), a('manage', 'Manage employee')];
+    case 'employee': {
+      const actions = [a('chat', 'Ask this employee'), a('jobs', 'Linked jobs'), a('new-job', 'Assign job'), a('ownership', 'Ownership'), a('manage', 'Manage employee')];
+      // This is only an affordance. The host rechecks scope/identity/authority and
+      // the native runtime remains authoritative for pause/resume and usage.
+      if (n.metadata['deskControllable'] === true && n.metadata['homeCompanyId'] === n.companyId && n.employeeId && n.employeeId !== 'donna') {
+        if (n.status === 'active') actions.push(a('pause-desk', 'Pause desk'));
+        else if (n.status === 'paused') actions.push(a('resume-desk', 'Resume desk'));
+      }
+      return actions;
+    }
     case 'reference': {
       const sub = refSubtype(n);
       if (sub === 'portal') {

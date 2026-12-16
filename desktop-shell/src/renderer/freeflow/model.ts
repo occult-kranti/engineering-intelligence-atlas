@@ -2,6 +2,7 @@
 // Structural readonly snapshot types mirror shared/office.ts; no runtime shared imports.
 import { cmp, gridColumns, looksNormalized, packClusters, packGrid, unionBounds, type LRect } from './layout.js';
 import { projectThread, sortThreads, type SceneThread } from './threads.js';
+import { deriveDeskStatus, deskStatusMetadata, type DeskSourceReview, type DeskRuntimeObservation } from './desk-status.js';
 
 export type { SceneThread } from './threads.js';
 export type { LRect } from './layout.js';
@@ -30,6 +31,9 @@ export interface FreeflowSnapshot {
   readonly departments?: readonly RO<SDepartment>[];
   readonly employees?: readonly RO<SEmployee>[];
   readonly jobs?: readonly RO<SJob>[];
+  /** Presentation evidence from the owner worker, never authority or physical power. */
+  readonly sourceReviews?: readonly DeskSourceReview[];
+  readonly deskRuntime?: Readonly<DeskRuntimeObservation>;
   readonly blueprints?: readonly RO<SBlueprint>[];
   readonly memberReferences?: readonly RO<MemberRoleReference>[];
   readonly access?: Readonly<MemberAccess>;
@@ -189,7 +193,7 @@ function employeeNode(e: RO<SEmployee>, parentId: string, rect: LRect, companyId
 export function buildScene(snapshot: FreeflowSnapshot, focus: FreeflowFocus): FreeflowScene {
   const warnings: string[] = [];
   const companies = byId(snapshot.companies);
-  const jobs = byId(snapshot.jobs);
+  const jobs = byId<RO<SJob>>(Array.isArray(snapshot.jobs) ? snapshot.jobs : undefined);
   if (focus.kind === 'portfolio') return applyMemberAccess(portfolioScene(snapshot, companies, jobs, warnings), snapshot);
   const company = companies.find((c) => c.id === focus.companyId);
   if (!company) return empty(focus, 'Missing company', [`Company ${focus.companyId} not found.`]);
@@ -632,6 +636,36 @@ function companyScene(snap: FreeflowSnapshot, company: RO<SCompany>, focus: Comp
   }
   const safeThreads = threads.filter((t) => nodeIds.has(t.fromId) && nodeIds.has(t.toId));
   const cj = jobs.filter((j) => j.companyId === cid);
+  // Project assignment availability independently of work and source review.
+  // Index once, and scope contracted desks to their actual recipient contract.
+  const deskJobs = new Map<string, RO<SJob>[]>();
+  const officeStatuses = new Map(offices.map(office => [office.id, office.status]));
+  for (const job of cj) {
+    const group = deskJobs.get(job.employeeId) ?? [];
+    group.push(job); deskJobs.set(job.employeeId, group);
+  }
+  for (const node of nodes) {
+    if (node.kind !== 'employee' && !(node.kind === 'reference' && node.contractId)) continue;
+    const employee = node.employeeId ? empById.get(node.employeeId) : undefined;
+    if (!employee) continue;
+    const assignedJobs = deskJobs.get(employee.id) ?? [];
+    const ownJobs = node.contractId ? assignedJobs.filter(job => job.serviceContractId === node.contractId) : assignedJobs;
+    // A local company-wide employee can have a desk in any company office.
+    // Visual placement does not narrow its assignment. Contract references,
+    // however, describe work in their explicit recipient scope.
+    const localAssignment = node.kind === 'employee' && employee.companyId === cid;
+    const scopeOfficeId = localAssignment ? employee.officeId : node.officeId;
+    const scopeDepartmentId = localAssignment ? employee.departmentId : node.departmentId;
+    const scopePaused = company.status === 'paused'
+      || !!scopeOfficeId && officeStatuses.get(scopeOfficeId) === 'paused'
+      || !!scopeDepartmentId && departmentById.get(scopeDepartmentId)?.status === 'paused';
+    const status = deriveDeskStatus({ companyId: cid, employeeId: employee.id, assignment: employee.status,
+      scopePaused, jobs: Array.isArray(snap.jobs) ? ownJobs : undefined, sourceReviews: snap.sourceReviews, runtime: snap.deskRuntime });
+    Object.assign(node.metadata, deskStatusMetadata(status), {
+      // UI affordance only: the host and native command must check current authority.
+      deskControllable: snap.access?.mode !== 'member' && node.kind === 'employee' && employee.companyId === cid && employee.id !== 'donna',
+    });
+  }
   const costed = cj.filter((j) => j.usage && j.costStatus && j.costStatus !== 'none');
   const isRef = (n: SceneNode) => n.kind === 'reference' && !n.metadata['portal'] && !n.metadata['globalAssistant'] && !n.metadata['serviceHost'];
   return {

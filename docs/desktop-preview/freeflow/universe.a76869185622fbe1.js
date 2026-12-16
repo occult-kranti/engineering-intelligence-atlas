@@ -1,6 +1,6 @@
 // Sonnet-authored Freeflow universe compositor, independently reviewed for scope continuity,
 // finite geometry and member isolation. Reuses buildScene unchanged; no state mutations or tool calls.
-import { buildScene } from './model.21b07fb6c63ec187.js';
+import { buildScene } from './model.87f06be3b5611e6d.js';
 import { cmp, unionBounds } from './layout.a2beae2ddc99ac8a.js';
 import { MAX_COORD } from './camera.457a3ca4fd1e3c65.js';
 const BLUEPRINT_GAP = 160; // vertical gap between table-side seats and the blueprint sheet
