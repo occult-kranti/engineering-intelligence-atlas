@@ -18,7 +18,7 @@ A saved brain note is a versioned JSON value inside a native knowledge record:
 {"kind":"daftar-brain-note","version":1,"type":"decision","body":"Use the measured boundary condition in the next experiment.","tags":["electrostatics"],"supersedes":null,"expiresAt":null}
 ```
 
-A correction has a `supersedes` reference to an earlier record in the same company. The earlier node's validity ends at the later record's creation timestamp. Both remain in history; current retrieval filters the earlier node before computing term statistics. Cross-company references, unknown targets, self references and nonlater corrections cannot retire a record. Native records remain the durable source; there is no silent overwrite of old evidence.
+A correction has a `supersedes` reference to an earlier record in the same company. The earlier node's validity ends at the later record's creation timestamp. Both remain in native history. Donna resolves valid corrections over the full selected company before applying the 5,000-note graph cap, then filters retired notes before computing term statistics. If the correcting node is outside the graph, the retained older note still ends at the correction timestamp; no dangling edge is emitted. Legacy prompt filtering uses the same correction rules. Cross-company references, unknown targets, self references and nonlater corrections cannot retire a record. Native records remain the durable source; there is no silent overwrite of old evidence.
 
 Only note corrections and explicit expiry provide historical validity here. The current snapshot's organization and job status are not a full historical event replay. A projection fingerprint is a deterministic display identity, not a cryptographic certificate. The separate persistent snapshot adapter uses SHA-256.
 
@@ -75,3 +75,12 @@ The local environment cannot start Chromium because its socket operations are re
 ## 8. Sources and deeper derivation
 
 The memory chapter and formula notebook explain BM25, graph Laplacians, personalized PageRank, rank fusion, entropy, cache cost, validity intervals and loop bounds with individual source records. Primary starting points include [PageRank](https://ilpubs.stanford.edu/422/), [reciprocal rank fusion](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf), [HippoRAG 2](https://arxiv.org/html/2502.14802v2), [Zep](https://arxiv.org/html/2501.13956v1) and [LongMemEval](https://arxiv.org/abs/2410.10813). Their reported evaluations are not measurements of this implementation.
+
+## Design references and next checks
+
+- [Codex harness](https://developers.openai.com/blog/codex-as-a-platform): keep operator consent and project context separate from execution authority.
+- [Claude Code context and skills](https://code.claude.com/docs/en/how-claude-code-works): load relevant guidance progressively and distinguish prompt compaction from durable memory.
+- [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence): a run checkpoint is not the same as a sourced company decision; keep their lifecycles separate.
+- [Obsidian Backlinks](https://obsidian.md/help/plugins/backlinks): use incoming edges for navigation and inspection; a backlink does not grant access or imply a prerequisite.
+
+These are design references, not integrations. A neural ranking experiment should stay offline/default-off until it improves held-out, project-separated retrieval versus the lexical/graph baseline without weakening access or freshness. Separately, evaluate native final-prompt duplicate evidence by same-company record ID, not text; never silently drop scoped transfers, dependencies or task contracts to meet a budget.
