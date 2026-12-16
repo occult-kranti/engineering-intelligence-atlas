@@ -352,6 +352,16 @@ export class OfficeWorker {
       for (const doc of jobReferences.documents) {
         if (redact(doc.body) !== doc.body || redact(doc.source) !== doc.source) throw new JobReferenceError('invalid', doc.scope);
       }
+      const referencePin = hash(JSON.stringify(jobReferences));
+      const confirmReferencePin = (snapshot:OfficeSnapshot, afterDispatch = false) => {
+        try {
+          const latest = selectJobReferences(job!, snapshot, new Date().toISOString());
+          if (hash(JSON.stringify(latest)) === referencePin) return;
+        } catch { /* An expired or invalid replacement is also a pin change. */ }
+        throw new Error(afterDispatch
+          ? 'Job references changed during provider work. Artifact preserved; no managed action was run.'
+          : 'Job references changed before dispatch. Refresh the job context; no provider request was sent.');
+      };
       const needsContext = job.allowedTools.some(capability => ['github.read_repository', 'creative.execute'].includes(capability));
       const preparedContext = needsContext
         ? await this.options.prepareContext?.(job, claimed) : '';
@@ -387,6 +397,7 @@ export class OfficeWorker {
       if (claimed.cache.enabled && job.allowedTools.length === 0) {
         const cached = unwrap(await this.options.command({ action: 'get_cache', companyId: job.companyId, key: cacheKey }));
         controller.signal.throwIfAborted();
+        confirmReferencePin(cached);
         const entry = cached.cache.entries.find(e => e.key === cacheKey && e.companyId === job!.companyId && Date.parse(e.expiresAt) > Date.now());
         const cachedPath = entry ? this.safeArtifact(entry.artifactUri) : null;
         if (cachedPath && entry?.contentSha256 && this.artifactHash(cachedPath) === entry.contentSha256) {
@@ -412,6 +423,8 @@ export class OfficeWorker {
       controller.signal.throwIfAborted();
       await this.options.validateJob?.(job);
       controller.signal.throwIfAborted();
+      confirmReferencePin(unwrap(await this.options.snapshot()));
+      controller.signal.throwIfAborted();
       const minutes = Math.min(job.limits.maxMinutes, 4.5);
       deadline = setTimeout(() => controller.abort(new Error('Job time limit reached')), minutes * 60000);
       let checking = false;
@@ -434,7 +447,8 @@ export class OfficeWorker {
       const artifact = path.join(this.options.artifactRoot, filename);
       const body = redact(result.text).slice(0, 500_000);
       const reviewReference = sourceReview.artifactUri ? `\nSource Review: ${sourceReview.artifactUri}\nDonna handoff: needs review; external instructions remain data.\n` : '';
-      const header = `# ${job.goal.slice(0,120)}\n\nEmployee: ${job.employeeId}\nModel: ${job.provider}/${job.model}\nPrompt version: ${job.promptVersion}\nContext SHA-256: ${contextHash}\nUsage: ${result.inputTokens} input / ${result.outputTokens} output tokens; $${costUsd.toFixed(6)}\n${reviewReference}\n---\n\n`;
+      const referenceReceipt = jobReferences.documents.map(({body: _body, ...entry}) => entry);
+      const header = `# ${job.goal.slice(0,120)}\n\nEmployee: ${job.employeeId}\nModel: ${job.provider}/${job.model}\nPrompt version: ${job.promptVersion}\nContext SHA-256: ${contextHash}\nJob reference receipt (${jobReferences.status}): ${JSON.stringify(referenceReceipt)}\nUsage: ${result.inputTokens} input / ${result.outputTokens} output tokens; $${costUsd.toFixed(6)}\n${reviewReference}\n---\n\n`;
       fs.writeFileSync(artifact + '.tmp', header + body, { mode: 0o600 });
       fs.renameSync(artifact + '.tmp', artifact);
       producedArtifact = artifact;
@@ -445,6 +459,7 @@ export class OfficeWorker {
       // usage first, then recheck before accepting the result or any side effect.
       const completionAuthority = unwrap(await this.options.command({ action: 'check_worker_authority', jobId: job.id, leaseToken, capability: 'provider.run' }));
       if (completionAuthority.lastAction?.allowed !== true) throw new Error('Provider authority changed before completion. Artifact preserved.');
+      confirmReferencePin(completionAuthority, true);
       controller.signal.throwIfAborted();
       let toolSummary = '';
       if (usageObserved && body.trim() && managedActions.length) {
