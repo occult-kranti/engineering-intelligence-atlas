@@ -186,3 +186,10 @@ export interface OfficeWorkerStatus {
   /** Latest bounded deterministic reviews. Flagged reports are linked by the job's artifact. */
   sourceReviews?: import('./source-review').SourceReviewReport[];
 }
+
+/** Local preflight metadata only; not the dispatched context or a permission receipt. */
+export type JobReferencePreview =
+  | { status: 'ready' | 'legacy-unconfigured'; asOf: string; documents: Array<{
+      recordId: string; scope: 'company' | 'department'; scopeId: string; version: string; expiresAt: string; sha256: string;
+    }> }
+  | { status: 'unavailable' | 'blocked'; asOf: string; reason: string };

@@ -543,6 +543,7 @@ interface DesktopBridge extends ModelPoolBridge {
   disconnectCloud?(): Promise<CloudConnectionResult>;
   copyEditorPairing?(): Promise<{ok:boolean;expiresAt?:string;error?:string}>;
   sendCloudChat?(request:{scope:OfficeScope;message:string;idempotencyKey:string;goalMode?:string}): Promise<OfficeResult & {reply?:string;usage?:unknown;budget?:unknown;jobId?:string}>;
+  officeJobReferencePreview?(jobId: string): Promise<{ status: string; reason?: string; documents?: Array<{scope: string; version: string; expiresAt: string}> }>;
   officeSnapshot?(): Promise<OfficeResult>;
   officeCommand?(req: OfficeCommand): Promise<OfficeResult>;
   officeWorkerStatus?(): Promise<OfficeWorkerStatus>;
@@ -2017,6 +2018,24 @@ function renderOfficeJobs(): void {
     if (job.status === 'paused') actions.append(officeActionButton('Resume', { action:'resume_job', jobId:job.id }));
     if (['queued','waiting-budget','running','paused'].includes(job.status)) actions.append(officeActionButton('Cancel', { action:'cancel_job', jobId:job.id }, 'danger'));
     if(job.mode === 'provider' && !job.authorized && !job.startedAt && ['queued','waiting-budget','needs-review'].includes(job.status)) actions.append(officeActionButton('Approve job',{action:'approve_job',jobId:job.id}));
+    if (bridge?.officeJobReferencePreview) {
+      const preview = textElement('button','Preview job references','button');
+      const receipt = textElement('p','','form-help');
+      receipt.setAttribute('aria-live','polite');
+      preview.type = 'button';
+      preview.onclick = async () => {
+        preview.disabled = true;
+        receipt.textContent = 'Checking current job references…';
+        try {
+          const result = await bridge!.officeJobReferencePreview!(job.id);
+          if (result.status === 'ready') receipt.textContent = 'Current reference preflight: ' + (result.documents ?? []).map(doc => doc.scope + ' v' + doc.version + ' (expires ' + doc.expiresAt + ')').join('; ');
+          else if (result.status === 'legacy-unconfigured') receipt.textContent = 'No job references configured. Existing context still applies.';
+          else receipt.textContent = 'Reference preflight ' + result.status + ': ' + ('reason' in result ? result.reason : 'Unable to check.');
+        } catch { receipt.textContent = 'Reference preflight unavailable.'; }
+        finally { preview.disabled = false; }
+      };
+      actions.append(preview, receipt);
+    }
     if(job.status === 'waiting-budget') actions.append(textElement('span','Global capacity is committed. This job is retained and will wait for available budget.','form-help'));
     if (job.mode === 'manual' && job.status === 'queued') actions.append(textElement('span', 'Manual task stays in the queue for human review; provider dispatch skips it.', 'form-help'));
     if (actions.children.length) card.append(actions); container.append(card);

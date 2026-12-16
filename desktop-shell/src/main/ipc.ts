@@ -24,6 +24,7 @@ import { detectOllama } from './ollama';
 import { ProjectRunner, ProjectStore } from './projects';
 import { isTrustedLocalSender, UntrustedSenderError } from './senderGuard';
 import { CompanyService } from './company';
+import { previewJobReferences } from './jobReferencePreview';
 import { OfficeService } from './office';
 import type { OfficeWorkerController } from './officeWorker';
 import type { CloudSyncService } from './cloudSync';
@@ -118,6 +119,7 @@ export function registerIpc(ctx: IpcContext): Map<string, (...args: unknown[]) =
   register(CHANNELS.refreshCompany, guard(() => companyService.refreshCompany()));
   register(CHANNELS.updateCompanyTask, guard((_event, request) => companyService.updateCompanyTask(request)));
   register(CHANNELS.indexCompanyRepository, guard(() => companyService.indexCompanyRepository()));
+  ipcMain.handle(CHANNELS.officeJobReferencePreview, guard((_event, jobId) => previewJobReferences(jobId, () => officeService.officeSnapshot())));
   register(CHANNELS.officeSnapshot, guard(() => officeService.officeSnapshot()));
   register(CHANNELS.officeCommand, guard((_event, request) => officeService.officeCommand(request)));
   register(CHANNELS.officeWorkerStatus, guard(() => officeWorker.status()));

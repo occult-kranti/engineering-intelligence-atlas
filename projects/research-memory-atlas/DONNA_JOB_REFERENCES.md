@@ -1,6 +1,6 @@
 # Donna job reference documents
 
-This enables reference grounding in the native provider worker, not hosted chat or a preflight UI. On a successful run the existing job artifact has a metadata-only receipt, not a copy of the documents. Company-wide Brain, generic legacy knowledge, hosted Brain, and explicitly transferred knowledge do not surface these job-only records.
+This enables reference grounding in the native provider worker, not hosted chat. The native desktop queue has a read-only Preview job references action for existing jobs; it displays current reference metadata only, not the full prompt or dispatched context. On a successful run the existing job artifact has a metadata-only receipt, not a copy of the documents. Company-wide Brain, generic legacy knowledge, hosted Brain, and explicitly transferred knowledge do not surface these job-only records.
 
 ## Configure an office deliberately
 
@@ -26,4 +26,4 @@ For a department summary, replace `null` with the exact department ID. Use a rea
 
 The document identities are pinned in the attempt’s context and rechecked before cache reuse, provider dispatch, and managed effects. The receipt names scope, record ID, version, source, timestamps, and SHA-256; it confirms bytes supplied, not factual accuracy. Missing, invalid, expired, ambiguous, or wrong-scope refs block configured jobs. An unconfigured legacy company retains legacy behavior and is explicitly labelled. There is no persistent separate rollout switch: removing all markers by out-of-band restore would revert to legacy, so retain them and replace expired versions. No existing company records were migrated by this branch.
 
-See [the design investigation](DONNA_JOB_GROUNDING_RESEARCH.md). Later work includes an authenticated authoring/preflight screen, explicit rollout state at native admission, a per-claim citation checker, and a source-backed evaluation of grounding versus baseline.
+See [the design investigation](DONNA_JOB_GROUNDING_RESEARCH.md). Later work includes an authenticated authoring screen, explicit rollout state at native admission, a per-claim citation checker, and a source-backed evaluation of grounding versus baseline.

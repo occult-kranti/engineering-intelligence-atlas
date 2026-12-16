@@ -4,7 +4,7 @@
  * strings inline because sandboxed preloads cannot require local modules;
  * tests/contract-sync.test.ts keeps the two copies in sync.
  */
-import type { OfficeCommand, OfficeResult, OfficeWorkerStatus } from './office';
+import type { JobReferencePreview, OfficeCommand, OfficeResult, OfficeWorkerStatus } from './office';
 import type { CloudConnectionResult, CloudConnectionStatus, ConfigureCloudRequest } from './cloud';
 import type { ModelScope, ModelPullInput, ModelCancelInput, ModelSelectInput, ModelPoolResult } from './model-pool';
 
@@ -53,6 +53,7 @@ export const CHANNELS = {
   refreshCompany: 'desktop:company:refresh',
   updateCompanyTask: 'desktop:company:update-task',
   indexCompanyRepository: 'desktop:company:index-repository',
+  officeJobReferencePreview: 'desktop:office:job-reference-preview',
   officeSnapshot: 'desktop:office:snapshot',
   officeCommand: 'desktop:office:command',
   officeWorkerStatus: 'desktop:office:worker-status',
@@ -502,6 +503,7 @@ export interface DesktopBridge {
   refreshCompany(): Promise<CompanySnapshot>;
   updateCompanyTask(req: UpdateCompanyTaskRequest): Promise<CompanySnapshot>;
   indexCompanyRepository(): Promise<CompanySnapshot>;
+  officeJobReferencePreview(jobId: string): Promise<JobReferencePreview>;
   officeSnapshot(): Promise<OfficeResult>;
   officeCommand(request: OfficeCommand): Promise<OfficeResult>;
   officeWorkerStatus(): Promise<OfficeWorkerStatus>;
