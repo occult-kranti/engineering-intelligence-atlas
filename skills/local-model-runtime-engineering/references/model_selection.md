@@ -97,7 +97,7 @@ Qwen3-TTS family (separate license agreement, unconfirmed); Qwen-Image-2.1/2.1-T
 
 ## Serving routes
 
-- llama.cpp: `llama-server -hf <org>/<repo>-GGUF:Q4_K_M` (Q4_K_M default; Q5_K_M/Q6_K for tool-calling reliability per Unsloth guidance).
+- llama.cpp: after the workflow's authorization, immutable-revision, quarantined download and independently expected SHA-256 checks have passed, serve only the verified local file: `llama-server --model /approved-model-store/verified-model.Q4_K_M.gguf --host 127.0.0.1`. Replace that illustrative path with the exact verified artifact in the provenance receipt. Record the source repository and pinned revision separately from the local file's SHA-256 and runtime version; a matching local filename is not verification. Do not use a floating fetch-and-serve shortcut as a substitute for those gates. Q4_K_M is the initial candidate; evaluate Q5_K_M/Q6_K only within the measured memory budget.
 - Ollama: default tags are Q4_K_M; **set `num_ctx` explicitly**.
 - Agentic/production: vLLM or SGLang with `--tool-call-parser qwen3_coder` for Qwen coder models.
 - Image/3D: ComfyUI (native Qwen-Image, FLUX.2, TRELLIS.2, Hunyuan3D support), Diffusers, InvokeAI.

@@ -25,3 +25,10 @@ process.once('exit', () => {
   const file = process.env.DAFTAR_DESIGN_NETWORK_RECEIPT;
   if (file) fs.writeFileSync(file, JSON.stringify({ attempts: blocked.length, methods: [...new Set(blocked)] }));
 });
+
+// OpenPencil 0.18 enables online font discovery by default. Use its public font
+// manager configuration to select bundled/system fonts before loading a design.
+// The network deny hooks above remain active for every unexpected request.
+const {fontManager} = await import('@open-pencil/core/text');
+fontManager.setOnlineFontProviders({});
+fontManager.setWebFontFetch(null);

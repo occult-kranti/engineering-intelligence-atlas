@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PersonalDashboardServer } from '../src/main/personalDashboard';
+import { PersonalDashboardServer, STATIC_ASSETS } from '../src/main/personalDashboard';
 
 interface Reply { status: number; body: string; headers: http.IncomingHttpHeaders }
 const servers: PersonalDashboardServer[] = [];
@@ -146,6 +146,35 @@ describe('personal browser dashboard authentication', () => {
 });
 
 describe('personal dashboard request boundaries', () => {
+  it('covers the current renderer modules, styles and explicitly bundled studio files', () => {
+    const renderer = path.resolve('src/renderer');
+    const walk = (dir: string): string[] => fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.relative(renderer,path.join(dir,e.name)).split(path.sep).join('/')]);
+    for (const file of walk(renderer).filter(f=>/\.(ts|css|html)$/.test(f)&&!f.endsWith('.d.ts'))) {
+      expect(STATIC_ASSETS, `Missing local dashboard asset: ${file}`).toContain(file.replace(/\.ts$/,'.js'));
+    }
+    const studio = JSON.parse(fs.readFileSync('../projects/threejs-game-studio/static-assets.json','utf8'));
+    for (const file of studio.files) expect(STATIC_ASSETS).toContain(`studios/threejs/${file}`);
+    expect(new Set(STATIC_ASSETS).size).toBe(STATIC_ASSETS.length);
+  });
+
+  it('serves every public allowlisted asset without exposing unlisted files', async () => {
+    const f=await fixture(), renderer=path.join(roots.at(-1)!,'renderer');
+    for(const file of STATIC_ASSETS){fs.mkdirSync(path.dirname(path.join(renderer,file)),{recursive:true});fs.writeFileSync(path.join(renderer,file),'public fixture '+file);}
+    for(const file of STATIC_ASSETS){
+      const reply=await send(f.origin,'/'+file);expect(reply.status,file).toBe(200);expect(reply.body).toContain('public fixture '+file);
+      expect(reply.headers['content-type']).toMatch(file.endsWith('.html')?/text\/html/:file.endsWith('.css')?/text\/css/:/\.m?js$/.test(file)?/text\/javascript/:/text\/plain/);
+    }
+    fs.writeFileSync(path.join(renderer,'control-sessions','private.json'),'private session data');
+    expect((await send(f.origin,'/control-sessions/private.json')).body).not.toContain('private session data');
+  });
+
+  it('refuses oversized and nonregular allowlisted assets without unbounded reads', async () => {
+    const f=await fixture(), renderer=path.join(roots.at(-1)!,'renderer');
+    fs.truncateSync(path.join(renderer,'chrome.js'),8*1024*1024+1);
+    expect((await send(f.origin,'/chrome.js')).status).toBe(404);
+    fs.unlinkSync(path.join(renderer,'chrome.js'));fs.mkdirSync(path.join(renderer,'chrome.js'));
+    expect((await send(f.origin,'/chrome.js')).status).toBe(404);
+  });
   it('rejects untrusted Host and Origin before reading a token or invoking a method', async () => {
     const f = await fixture();
     expect((await send(f.origin, '/', { headers: { host: 'attacker.example' } })).status).toBe(403);

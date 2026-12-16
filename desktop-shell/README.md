@@ -1,5 +1,20 @@
 # Research Director Desktop Shell
 
+## Reviewed source status — December 15, 2026
+
+The [Donna chat-control runbook](../organization/Donna-Chat-Control-and-Operations.md)
+describes scoped ChatGPT/Claude sessions, per-department jobs, version pins and
+session handoffs. The existing Settings popup now includes **Chat control &
+session handoff**. A live chat connection and an authorized worker are separate
+from saving connection metadata.
+
+This branch is source remediation, with [recorded verification and remaining
+release gates](../reports/security/2026-12-15/README.md). The packaging commands
+check `security/release-gates.json` and currently stop on unresolved vendor
+binary reputation, one packaging dependency advisory and installed/native
+acceptance gaps. They do not offer an override flag. Building source or pushing
+a review branch does not clear those gates.
+
 ## Current company workspace (v0.3)
 
 The desktop now includes a company and office workspace backed by the Rust `native-core/` executable. It provides a verified public GitHub registration flow, repository inventory, specialist assignments, roadmap state, persistent companies/offices/departments, Donna and shared assistants, an employee lifecycle, a bounded job queue, schedules, cache metadata, knowledge handoffs and an event ledger. The Electron renderer remains in place; a full Tauri migration is a later evaluation.
@@ -7,7 +22,7 @@ The desktop now includes a company and office workspace backed by the Rust `nati
 Build the native executable before launching or running the complete test suite:
 
 ```bash
-npm ci
+npm ci --ignore-scripts
 npm run build:native
 npm run build
 npm test
@@ -42,7 +57,7 @@ src/
     catalog.ts           reviewed catalog validation + requirement gates
     downloads.ts         pinned HF downloads, resume, size/SHA-256 verify
     venv.ts              python3 -m venv under userData only
-    jobs.ts              job manager + append-only JSONL log (no secrets)
+    jobs.ts              bounded job history + rotating JSONL event segments
     settings.ts          persists ONLY the non-secret runtime URL
     vault.ts             safeStorage credential vault (encrypted blobs only, fail-closed)
     providers.ts         OpenAI/Anthropic adapters via pinned AI SDK (ai@6), maxRetries: 0
@@ -132,6 +147,12 @@ tests/                   vitest unit tests (fake executors/providers; no real ve
   allow-list. Resume uses `.part` files + HTTP Range; completed files are
   size-verified always and SHA-256-verified whenever HF publishes the hash.
   Artifacts are never executed.
+- Downloads hold an exclusive destination lock, validate the returned byte
+  range, enforce the reviewed size while streaming, and verify the bytes on
+  disk before publication. Links and special files are refused. Cancellation
+  prevents publication, including cancellation on the final chunk. Existing
+  final files that fail verification are preserved. Stale locks after a crash
+  block resume until recovered while downloads are stopped.
 - Requirement gates compare declared `minRamBytes`/`minVramBytes`/`sizeBytes`
   against measured free RAM/VRAM/disk. `null` means "not declared/derivable"
   and is reported as **unknown**, never as zero or pass. GPU VRAM is measured
@@ -151,13 +172,15 @@ tests/                   vitest unit tests (fake executors/providers; no real ve
   hard stops but provider-side limits are your responsibility too.
 - The online runtime processes projects/prompts/files in the hosted Director
   service under its own terms; usage may be billed by that service.
-- The job log (`userData/logs/jobs.jsonl`) and project event logs are
-  append-only and written from field whitelists — no tokens or secrets.
+- The job log (`userData/logs/jobs.jsonl`) uses bounded, whitelisted fields and
+  four rotating 1 MiB segments; project event logs have a separate policy.
+  Adapters sanitize provider errors before logging. The desktop retains the
+  latest 1,000 completed jobs and at most 64 active jobs.
 
 ## Development
 
 ```bash
-npm install                 # deps (Electron binary: see "Electron download" below)
+npm ci --ignore-scripts      # locked dependencies; no dependency lifecycle hooks
 npm run build               # tsc main/preload + renderer + copy assets
 npm run sync-atlas          # copy ../site-source/dist/public into resources/atlas
 npm test                    # vitest unit tests
@@ -166,21 +189,24 @@ npm run package:linux       # electron-builder: AppImage + unpacked dir
 npm run package:dir         # unpacked dir only (fast debug package)
 ```
 
-### Electron download behind restricted networks
+### Electron binary admission
 
-The default Electron binary download comes from GitHub releases. If that is
-unreachable, set a mirror before install, e.g.
-`ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install` then
-`ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ node node_modules/electron/install.js`.
+The source build and synthetic checks do not require running a downloaded
+Electron or installer binary. `--ignore-scripts` deliberately leaves lifecycle
+installers unexecuted. Before launching a native build, verify the exact official
+Electron release artifact, platform signature and hash through the reviewed
+release process. A blocked download is not a reason to switch to an unreviewed
+mirror. Keep quarantined packaging helpers unexecuted until the documented
+vendor-binary gate is resolved.
 
 ## Packaging
 
 - **Linux** (this repo builds it): `npm run package:linux` → `release/`
   (AppImage + `linux-unpacked/`). AppImage tooling downloads `appimagetool`
   on first use; on hosts without FUSE, use the unpacked dir.
-- **Windows / macOS**: must be packaged on their respective host OSes
-  (`npx electron-builder --win nsis` / `--mac dmg`) — cross-building is not
-  supported here.
+- **Windows / macOS**: require native platform acceptance and the same release
+  gates. Use the reviewed package script; macOS has no release script in this
+  branch. Direct packaging-tool invocation does not establish release approval.
 - Packages are **unsigned debug builds**: no code signing, no notarization,
   no store submission, no auto-update. Not store-ready by design.
 
@@ -192,11 +218,12 @@ unreachable, set a mirror before install, e.g.
   packages are the line compatible with `ai@6` (shared `@ai-sdk/provider@3`).
 - TypeScript pinned to `~5.9.3`: the 7.x line is the rewritten toolchain
   preview; 5.9.x is the stable line compatible with the current ecosystem.
-- vitest `^4.1.12`: supports Node 20 (this workspace's runtime) and fixes the
-  tinypool advisories present in the 2.x line. vitest 5.x requires Node ≥ 22.
-- `npm audit` currently reports 6 moderate issues, all inside electron-builder
-  packaging-time dependencies (minimatch glob DoS chain). They affect only the
-  local build tool, never the shipped app; no non-downgrading fix exists yet.
+- Node 24.24.0 was used for this review; the package requires Node ≥ 22.
+- The December 15 locked-dependency scan reports one affected version:
+  `glob@7.2.3`, advisory `GHSA-c6wh-w8c3-cv3g`, in the desktop packaging chain.
+  npm reports ten moderate dependency nodes because the advisory propagates
+  through parents. This is not ten independent vulnerabilities. Distribution
+  remains gated; see the dated evidence before changing the packaging chain.
 
 ## Version pins to review
 

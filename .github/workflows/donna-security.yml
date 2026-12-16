@@ -1,0 +1,64 @@
+name: Verify Donna control and preservation
+
+on:
+  push:
+    branches: ['feat/donna-*']
+  pull_request:
+    paths:
+      - 'desktop-shell/**'
+      - 'headless-runtime/**'
+      - 'native-core/**'
+      - 'skills/**'
+      - 'tools/**'
+      - 'scripts/skill-registry*'
+      - 'scripts/test_backup_verify.py'
+      - 'department-registry.json'
+      - '.github/workflows/donna-security.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-and-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      DAFTAR_REQUIRE_NATIVE_TESTS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop-shell/package-lock.json
+      - name: Build and test the native boundary with locked dependencies
+        run: |
+          rustup default stable
+          cargo test --locked --manifest-path native-core/Cargo.toml
+          cargo build --release --locked --manifest-path native-core/Cargo.toml
+      - name: Build the shell without dependency lifecycle hooks
+        run: |
+          npm ci --prefix desktop-shell --ignore-scripts --no-audit --no-fund
+          npm --prefix desktop-shell run build
+      - name: Verify shell, scoped control and immutable handoffs
+        run: |
+          npm --prefix desktop-shell test
+          node --test headless-runtime/test/*.test.mjs tools/daftar-runtime-mcp.test.mjs tools/runtime-inventory.test.mjs tools/session-handoff.test.mjs tools/donna-session.test.mjs tools/donna-job-worktree.test.mjs tools/release-security-gate.test.mjs
+          cd desktop-shell
+          node tests/renderer-behavior.mjs
+          node --test tests/control-session-panel.mjs
+      - name: Verify source manifests and department skill revisions
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_backup_verify.py' -v
+          node --test scripts/skill-registry.test.mjs
+          node scripts/skill-registry.mjs --check
+          python3 scripts/sync-skills.py
+      - name: Confirm VS Code lifecycle regressions
+        run: npm --prefix vscode-extension test
+
+# This workflow has no deployment, provider credentials, GPU lifecycle action,
+# installer packaging, artifact publication, or Git write permission.

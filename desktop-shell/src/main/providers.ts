@@ -102,54 +102,64 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null;
 }
 
-/** Live model discovery against the official provider APIs. No static list. */
+const MAX_MODEL_LIST_BYTES = 2 * 1024 * 1024;
+const MAX_DISCOVERED_MODELS = 5000;
+
+async function boundedModelList(response: Response): Promise<unknown> {
+  const length = response.headers.get('content-length');
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_MODEL_LIST_BYTES)) throw new Error('Provider model list exceeds its size limit.');
+  if (!response.body) throw new Error('Provider model list has no response body.');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_MODEL_LIST_BYTES) throw new Error('Provider model list exceeds its size limit.');
+      chunks.push(value);
+    }
+    // A parser exception can echo arbitrary response fragments, including only
+    // part of a credential. Never propagate parser messages to the renderer.
+    try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, bytes))); }
+    catch { throw new Error('Provider model list is not valid JSON.'); }
+  } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
+}
+
+/** Live discovery: fixed origin, no credential-carrying redirects, bounded body. */
 export async function listProviderModels(
   provider: ApiProvider,
   apiKey: string,
   fetchFn: FetchLike = fetch,
 ): Promise<ModelInfo[]> {
-  if (!isApiProvider(provider)) throw new Error(`unknown provider: ${String(provider)}`);
-  if (provider === 'openai') {
-    let res: Awaited<ReturnType<FetchLike>>;
-    try {
-      res = await fetchFn('https://api.openai.com/v1/models', {
-        headers: { authorization: `Bearer ${apiKey}` },
-      });
-    } catch (err) {
-      throw sanitizeError(err, apiKey);
-    }
-    if (!res.ok) throw new Error(`OpenAI model list failed with HTTP ${res.status}`);
-    const body: unknown = await res.json();
-    const data = isRecord(body) && Array.isArray(body.data) ? body.data : [];
-    const models: ModelInfo[] = [];
-    for (const entry of data) {
-      if (isRecord(entry) && typeof entry.id === 'string' && !OPENAI_NON_CHAT.test(entry.id)) {
-        models.push({ id: entry.id, label: entry.id });
-      }
-    }
-    return models.sort((a, b) => a.id.localeCompare(b.id));
-  }
-
-  // anthropic
-  let res: Awaited<ReturnType<FetchLike>>;
+  if (!isApiProvider(provider)) throw new Error('Unknown provider.');
+  const url = provider === 'openai' ? 'https://api.openai.com/v1/models' : 'https://api.anthropic.com/v1/models';
+  const headers: Record<string, string> = provider === 'openai'
+    ? { authorization: `Bearer ${apiKey}` }
+    : { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' };
+  let response: Response | undefined;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  timeout.unref?.();
   try {
-    res = await fetchFn('https://api.anthropic.com/v1/models', {
-      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    });
-  } catch (err) {
-    throw sanitizeError(err, apiKey);
-  }
-  if (!res.ok) throw new Error(`Anthropic model list failed with HTTP ${res.status}`);
-  const body: unknown = await res.json();
-  const data = isRecord(body) && Array.isArray(body.data) ? body.data : [];
-  const models: ModelInfo[] = [];
-  for (const entry of data) {
-    if (isRecord(entry) && typeof entry.id === 'string') {
-      const label = typeof entry.display_name === 'string' ? entry.display_name : entry.id;
-      models.push({ id: entry.id, label });
+    response = await fetchFn(url, { headers, redirect: 'error', signal: controller.signal });
+    if (!response.ok) throw new Error(`Provider model list failed with HTTP ${response.status}`);
+    const body = await boundedModelList(response);
+    if (!isRecord(body) || !Array.isArray(body.data)) throw new Error('Provider model list has an invalid structure.');
+    if (body.data.length > MAX_DISCOVERED_MODELS) throw new Error('Provider model list contains too many entries.');
+    const models = new Map<string, ModelInfo>();
+    for (const entry of body.data) {
+      if (!isRecord(entry) || typeof entry.id !== 'string') continue;
+      const id = entry.id;
+      const label = provider === 'anthropic' && typeof entry.display_name === 'string' ? entry.display_name : id;
+      if (id.length === 0 || id.length > 256 || label.length > 512 || /[\x00-\x1f\x7f]/.test(id + label)) throw new Error('Provider model list contains an invalid model name.');
+      if (provider === 'openai' && OPENAI_NON_CHAT.test(id)) continue;
+      models.set(id, { id, label });
     }
-  }
-  return models.sort((a, b) => a.id.localeCompare(b.id));
+    return [...models.values()].sort((a, b) => a.id.localeCompare(b.id));
+  } catch (error) { throw sanitizeError(error, apiKey); }
+  finally { clearTimeout(timeout); if (response?.body && !response.body.locked) await response.body.cancel().catch(() => undefined); }
 }
 
 /**
@@ -181,6 +191,8 @@ export async function generateWithProvider(
 ): Promise<GenerateResult> {
   if (!isApiProvider(provider)) throw new Error(`unknown provider: ${String(provider)}`);
   try {
+    if (req.abortSignal?.aborted) throw new Error('Provider request cancelled before dispatch.');
+    if (!Number.isSafeInteger(req.maxOutputTokens) || req.maxOutputTokens <= 0) throw new Error('A positive safe integer output token limit is required.');
     const factory = provider === 'openai' ? sdk.createOpenAI : sdk.createAnthropic;
     const model = factory({ apiKey })(req.model);
     const providerOptions = provider === 'anthropic' ? anthropicProviderOptions(req.model) : undefined;

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ApiProvider, CredentialProvider, ProviderCredentialStatus, VaultStatus } from '../shared/contract';
+import { openRegularFile, readBoundedRegularFile, safeDirectory, writePrivateFile } from './paths';
 
 /**
  * OS-backed credential vault.
@@ -26,6 +27,12 @@ export interface SafeStorageLike {
 
 const PROVIDERS: CredentialProvider[] = ['openai', 'anthropic', 'github'];
 const MAX_KEY_LENGTH = 512;
+const MAX_BLOB_BYTES = 16 * 1024;
+const MAX_METADATA_BYTES = 4096;
+
+function isTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+}
 
 interface VaultMetaFile {
   providers: Partial<Record<CredentialProvider, { createdAt: string; updatedAt: string }>>;
@@ -44,32 +51,31 @@ export function validateKeyShape(key: unknown): { ok: boolean; error?: string } 
   if (typeof key !== 'string') return { ok: false, error: 'key must be a string' };
   if (key.length === 0 || key.trim().length === 0) return { ok: false, error: 'key is empty' };
   if (key.length > MAX_KEY_LENGTH) return { ok: false, error: `key exceeds ${MAX_KEY_LENGTH} characters` };
-  if (/[\r\n\0]/.test(key)) return { ok: false, error: 'key contains invalid characters' };
+  if (/[\s\x00-\x1f\x7f]/.test(key)) return { ok: false, error: 'key contains invalid characters' };
   return { ok: true };
 }
 
 export class CredentialVault {
-  private readonly vaultDir: string;
-  private readonly metaPath: string;
   private readonly safeStorage: SafeStorageLike;
+  private readonly userDataPath: string;
   private meta: VaultMetaFile = { providers: {} };
 
   constructor(userDataPath: string, safeStorage: SafeStorageLike) {
-    this.vaultDir = path.join(userDataPath, 'vault');
-    this.metaPath = path.join(this.vaultDir, 'vault.json');
+    this.userDataPath = userDataPath;
     this.safeStorage = safeStorage;
     this.loadMeta();
   }
 
-  private blobPath(provider: CredentialProvider): string {
-    return path.join(this.vaultDir, `${provider}.bin`);
-  }
-
   private loadMeta(): void {
     try {
-      const raw = JSON.parse(fs.readFileSync(this.metaPath, 'utf8')) as VaultMetaFile;
+      const directory = safeDirectory(this.userDataPath, 'vault');
+      const raw = JSON.parse(readBoundedRegularFile(path.join(directory.path, 'vault.json'), MAX_METADATA_BYTES).toString('utf8')) as VaultMetaFile;
+      directory.assertUnchanged();
       if (raw && typeof raw === 'object' && raw.providers && typeof raw.providers === 'object') {
-        this.meta = { providers: raw.providers };
+        for (const provider of PROVIDERS) {
+          const item = raw.providers[provider];
+          if (item && isTimestamp(item.createdAt) && isTimestamp(item.updatedAt)) this.meta.providers[provider] = { createdAt: item.createdAt, updatedAt: item.updatedAt };
+        }
       }
     } catch {
       // Missing/corrupt metadata: rebuild from blob presence on demand.
@@ -78,10 +84,8 @@ export class CredentialVault {
   }
 
   private persistMeta(): void {
-    fs.mkdirSync(this.vaultDir, { recursive: true });
-    const tmp = `${this.metaPath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.meta, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, this.metaPath);
+    const directory = safeDirectory(this.userDataPath, 'vault', true);
+    writePrivateFile(directory, 'vault.json', JSON.stringify(this.meta, null, 2));
   }
 
   /** True only when the OS can actually encrypt right now. */
@@ -113,14 +117,13 @@ export class CredentialVault {
     let blob: Buffer;
     try {
       blob = this.safeStorage.encryptString(key);
+      if (!Buffer.isBuffer(blob) || blob.length === 0 || blob.length > MAX_BLOB_BYTES) throw new Error('Invalid encrypted blob.');
     } catch {
       return { ok: false, error: 'OS encryption failed; key was not stored.' };
     }
     try {
-      fs.mkdirSync(this.vaultDir, { recursive: true });
-      const tmp = `${this.blobPath(provider)}.tmp`;
-      fs.writeFileSync(tmp, blob, { mode: 0o600 });
-      fs.renameSync(tmp, this.blobPath(provider));
+      const directory = safeDirectory(this.userDataPath, 'vault', true);
+      writePrivateFile(directory, `${provider}.bin`, blob);
       const now = new Date().toISOString();
       const prev = this.meta.providers[provider];
       this.meta.providers[provider] = { createdAt: prev?.createdAt ?? now, updatedAt: now };
@@ -141,7 +144,9 @@ export class CredentialVault {
     if (!this.encryptionAvailable()) return null;
     let blob: Buffer;
     try {
-      blob = fs.readFileSync(this.blobPath(provider));
+      const directory = safeDirectory(this.userDataPath, 'vault');
+      blob = readBoundedRegularFile(path.join(directory.path, `${provider}.bin`), MAX_BLOB_BYTES);
+      directory.assertUnchanged();
     } catch {
       return null;
     }
@@ -157,7 +162,12 @@ export class CredentialVault {
   revoke(provider: CredentialProvider): { ok: boolean; error?: string } {
     if (!isCredentialProvider(provider)) return { ok: false, error: 'unknown provider' };
     try {
-      fs.rmSync(this.blobPath(provider), { force: true });
+      const directory = safeDirectory(this.userDataPath, 'vault', true);
+      const file = path.join(directory.path, `${provider}.bin`);
+      try { const fd = openRegularFile(file); fs.closeSync(fd); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+      directory.assertUnchanged();
+      fs.rmSync(file, { force: true });
       delete this.meta.providers[provider];
       this.persistMeta();
       return { ok: true };
@@ -167,19 +177,13 @@ export class CredentialVault {
   }
 
   private providerStatus(provider: CredentialProvider): ProviderCredentialStatus {
-    const exists = fs.existsSync(this.blobPath(provider));
-    if (!exists) return { configured: false, readable: false, updatedAt: null };
-    // Probe decryptability without exposing anything.
-    let readable = false;
-    if (this.encryptionAvailable()) {
-      try {
-        const blob = fs.readFileSync(this.blobPath(provider));
-        const probe = this.safeStorage.decryptString(blob);
-        readable = validateKeyShape(probe).ok;
-      } catch {
-        readable = false;
-      }
-    }
+    try {
+      const directory = safeDirectory(this.userDataPath, 'vault');
+      const fd = openRegularFile(path.join(directory.path, `${provider}.bin`));
+      fs.closeSync(fd);
+      directory.assertUnchanged();
+    } catch { return { configured: false, readable: false, updatedAt: null }; }
+    const readable = this.getKey(provider) !== null;
     return { configured: true, readable, updatedAt: this.meta.providers[provider]?.updatedAt ?? null };
   }
 

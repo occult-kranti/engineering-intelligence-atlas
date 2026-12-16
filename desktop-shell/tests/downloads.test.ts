@@ -165,7 +165,7 @@ describe('downloadFile', () => {
     const dest = path.join(dir, 'm.bin');
     const fetchFn: FetchLike = async () => makeResponse(200, { body: streamBody('short') });
     await expect(
-      downloadFile({ fetchFn, url: 'https://x', destPath: dest, expectedSizeBytes: 999 }),
+      downloadFile({ fetchFn, url: 'https://huggingface.co/fixture', destPath: dest, expectedSizeBytes: 999 }),
     ).rejects.toThrow(/Size mismatch/);
     expect(fs.existsSync(dest)).toBe(false);
     expect(fs.existsSync(`${dest}.part`)).toBe(true);
@@ -178,7 +178,7 @@ describe('downloadFile', () => {
     await expect(
       downloadFile({
         fetchFn,
-        url: 'https://x',
+        url: 'https://huggingface.co/fixture',
         destPath: dest,
         expectedSizeBytes: 10,
         expectedSha256: sha256('good bytes'),
@@ -195,11 +195,11 @@ describe('downloadFile', () => {
     let seenRange: string | null = null;
     const fetchFn: FetchLike = async (_url, init) => {
       seenRange = init?.headers?.Range ?? null;
-      return makeResponse(206, { body: streamBody('lo') });
+      return makeResponse(206, { body: streamBody('lo'), headers: { 'content-range': 'bytes 3-4/5' } });
     };
     const res = await downloadFile({
       fetchFn,
-      url: 'https://x',
+      url: 'https://huggingface.co/fixture',
       destPath: dest,
       expectedSizeBytes: 5,
       expectedSha256: sha256('hello'),
@@ -216,7 +216,7 @@ describe('downloadFile', () => {
     const fetchFn: FetchLike = async () => makeResponse(200, { body: streamBody('fresh') });
     const res = await downloadFile({
       fetchFn,
-      url: 'https://x',
+      url: 'https://huggingface.co/fixture',
       destPath: dest,
       expectedSizeBytes: 5,
       expectedSha256: sha256('fresh'),
@@ -235,9 +235,10 @@ describe('downloadFile', () => {
       });
     const promise = downloadFile({
       fetchFn,
-      url: 'https://x',
+      url: 'https://huggingface.co/fixture',
       destPath: dest,
       signal: controller.signal,
+      expectedSizeBytes: 24,
       onProgress: () => controller.abort(),
     });
     await expect(promise).rejects.toThrow(DownloadCancelledError);

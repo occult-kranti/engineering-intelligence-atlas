@@ -617,7 +617,10 @@ impl OfficeSnapshot {
             role: "CEO assistant".into(),
             kind: "assistant".into(),
             status: "active".into(),
-            skill_paths: vec!["skills/agent-research-director/SKILL.md".into()],
+            skill_paths: vec![
+                "skills/agent-research-director/SKILL.md".into(),
+                "skills/donna-session-orchestrator/SKILL.md".into(),
+            ],
             created_at: stamp.clone(),
             updated_at: stamp,
             assignment_key: Some("ceo-assistant".into()),

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { OfficeCommand } from '../shared/office';
 import type { ConfigureCloudRequest } from '../shared/cloud';
+import type { ControlSessionInput, SessionCheckpoint } from '../shared/control-session';
 import type {
   CredentialProvider,
   CreateProjectRequest,
@@ -33,6 +34,11 @@ import type {
  */
 
 const CHANNELS = {
+  controlSessionSnapshot: 'desktop:control:snapshot',
+  openControlSession: 'desktop:control:open',
+  checkpointControlSession: 'desktop:control:checkpoint',
+  revokeControlSession: 'desktop:control:revoke',
+  copyControlSessionConnection: 'desktop:control:copy-connection',
   openPersonalDashboard: 'desktop:open-personal-dashboard',
   copyEditorPairing: 'desktop:copy-editor-pairing',
   cloudStatus: 'desktop:cloud:status',
@@ -87,6 +93,11 @@ const CHANNELS = {
 
 if (window.location.protocol === 'file:') {
   const bridge: DesktopBridge = {
+    controlSessionSnapshot: () => ipcRenderer.invoke(CHANNELS.controlSessionSnapshot),
+    openControlSession: (input: ControlSessionInput) => ipcRenderer.invoke(CHANNELS.openControlSession, input),
+    checkpointControlSession: (input: SessionCheckpoint) => ipcRenderer.invoke(CHANNELS.checkpointControlSession, input),
+    revokeControlSession: (input: {id: string; expectedRevision: number; close: boolean}) => ipcRenderer.invoke(CHANNELS.revokeControlSession, input),
+    copyControlSessionConnection: (id: string) => ipcRenderer.invoke(CHANNELS.copyControlSessionConnection, id),
     copyEditorPairing: () => ipcRenderer.invoke(CHANNELS.copyEditorPairing),
     cloudStatus: () => ipcRenderer.invoke(CHANNELS.cloudStatus),
     configureCloud: (request: ConfigureCloudRequest) => ipcRenderer.invoke(CHANNELS.configureCloud, request),

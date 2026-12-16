@@ -41,8 +41,8 @@ function fixture(overrides = {}) {
   return { calls, handler, office };
 }
 
-async function initialized(handler) {
-  const process = createMessageProcessor({ handleTool: handler });
+async function initialized(handler, mode = 'owner') {
+  const process = createMessageProcessor({ handleTool: handler, mode });
   const response = await process(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } } }));
   assert.equal(response.result.protocolVersion, '2025-11-25');
   await process(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }));
@@ -72,13 +72,63 @@ test('control credential is read only from a bounded private regular file, never
 test('the adapter advertises only owner-facing tools and accurate worker side effects', async () => {
   const f = fixture(); const process = await initialized(f.handler);
   const response = await process(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }));
-  assert.deepEqual(response.result.tools.map(t => t.name), ['runtime_status', 'office_summary', 'office_query', 'office_command', 'worker_set_enabled', 'model_pool_status', 'model_pool_request', 'model_pool_cancel', 'model_pool_select', 'creative_inventory', 'creative_assign', 'creative_run', 'creative_job', 'creative_cancel']);
+  assert.deepEqual(response.result.tools.map(t => t.name), ['control_status', 'control_command', 'control_checkpoint', 'control_release', 'runtime_status', 'office_summary', 'office_query', 'office_command', 'worker_set_enabled', 'model_pool_status', 'model_pool_request', 'model_pool_cancel', 'model_pool_select', 'creative_inventory', 'creative_assign', 'creative_run', 'creative_job', 'creative_cancel']);
   assert.equal(f.calls.length, 0);
   const owner = TOOL_DEFINITIONS.find(t => t.name === 'office_command');
   assert.equal(owner.annotations.openWorldHint, true);
   for (const action of ['claim_job', 'reserve_job', 'finish_job', 'heartbeat_job', 'reserve_external', 'settle_external', 'put_cache', 'get_cache', 'tick_schedules', 'import_cloud_message']) assert.equal(owner.inputSchema.properties.command.properties.action.enum.includes(action), false, action);
   const worker = TOOL_DEFINITIONS.find(t => t.name === 'worker_set_enabled');
   assert.equal(worker.annotations.readOnlyHint, false); assert.equal(worker.annotations.idempotentHint, false); assert.equal(worker.annotations.openWorldHint, true); assert.match(worker.description, /charges/);
+});
+
+test('scoped mode exposes exactly four session tools and refuses owner calls before transport', async () => {
+  const f=fixture(), process=await initialized(f.handler,'scoped');
+  const list=await process(JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/list'}));
+  assert.deepEqual(list.result.tools.map(t=>t.name),['control_status','control_command','control_checkpoint','control_release']);
+  for(const name of ['office_command','worker_set_enabled','creative_run','model_pool_request']) {
+    const reply=await process(JSON.stringify({jsonrpc:'2.0',id:3,method:'tools/call',params:{name,arguments:{}}}));
+    assert.equal(reply.error.code,-32602);
+  }
+  assert.equal(f.calls.length,0);
+  assert.throws(()=>createMessageProcessor({handleTool:f.handler,mode:'guess'}));
+});
+
+test('session tools route only fixed endpoints and reject infrastructure or authority actions', async () => {
+  const f=fixture();
+  await f.handler('control_status',{});
+  const request={id:'session-command-1',expectedStateHash:HASH,version:{},command:{action:'enqueue_job'}};
+  await f.handler('control_command',request);
+  await f.handler('control_checkpoint',{id:'handoff-1',sessionId:'session-a',expectedRevision:1,summary:'Synthetic',completed:[],nextSteps:[],blockers:[],evidence:[]});
+  await f.handler('control_release',{id:'session-a',expectedRevision:2,close:true});
+  assert.deepEqual(f.calls.map(c=>[c.method,c.route]),[['GET','/v1/control'],['POST','/v1/control/command'],['POST','/v1/control/checkpoint'],['POST','/v1/control/revoke']]);
+  for(const action of ['destroy_instance','start_instance','approve_job','grant_authority','create_company']) await assert.rejects(f.handler('control_command',{...request,command:{action}}));
+  assert.equal(f.calls.length,4);
+});
+
+test('session rejection guidance stays actionable without reflecting private backend text', async () => {
+  for(const code of ['SESSION_BUDGET','SESSION_STORAGE','SESSION_SCOPE','SESSION_CONFLICT','VERSION_CONFLICT','HANDOFF_REQUIRED']) {
+    const request=createRuntimeClient(config,{fetchImpl:async()=>json({ok:false,code,error:'PRIVATE BACKEND TEXT '+TOKEN},409)});
+    await assert.rejects(request('POST','/v1/control/command',{}),err=>err.code===code&&err.message.includes('control_status')&&!err.message.includes('PRIVATE BACKEND TEXT')&&!err.message.includes(TOKEN));
+  }
+});
+
+test('scoped status can inspect an older receipt without exposing arbitrary query routes',async()=>{
+  const calls=[];const request=createRuntimeClient(config,{fetchImpl:async(url)=>{calls.push(url);return json({ok:true});}});
+  const handle=createToolHandler({request});await handle('control_status',{commandId:'request-old'});
+  assert.equal(new URL(calls[0]).searchParams.get('commandId'),'request-old');
+  for(const args of [{commandId:'../escape'},{commandId:''},{commandId:'ok',token:'secret'}])await assert.rejects(handle('control_status',args));
+  for(const route of ['/v1/control?commandId=ok&other=1','/v1/control?commandId=ok&commandId=no','/v1/control?commandId=ok#fragment'])await assert.rejects(request('GET',route));
+  assert.equal(calls.length,1);
+});
+
+test('the credential reader refuses hardlinks and FIFOs without blocking', t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'daftar-mcp-special-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=path.join(dir,'token');fs.writeFileSync(file,TOKEN,{mode:0o600});fs.linkSync(file,path.join(dir,'alias'));assert.throws(()=>readControlToken(file));
+  // The FIFO fixture uses the platform utility only on POSIX; no downloaded code.
+  if(process.platform!=='win32'){
+    const child=spawn('mkfifo',[path.join(dir,'fifo')]);
+    return once(child,'exit').then(([code])=>{assert.equal(code,0);assert.throws(()=>readControlToken(path.join(dir,'fifo')));});
+  }
 });
 
 test('model tools validate scope, reviewed refs and bounded download receipts before transport', async () => {

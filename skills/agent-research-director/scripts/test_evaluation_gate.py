@@ -2,11 +2,13 @@
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
-SPEC = importlib.util.spec_from_file_location("evaluation_gate", Path(__file__).with_name("evaluation_gate.py"))
+SPEC = importlib.util.spec_from_file_location("evaluation_gate", Path(os.environ.get("EVALUATION_GATE_SOURCE", Path(__file__).with_name("evaluation_gate.py"))))
 gate = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gate)
 
@@ -194,10 +196,59 @@ class EvaluationGateTests(unittest.TestCase):
     def test_duplicate_json_keys_and_nan_are_rejected_by_loader(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "receipt.json"
-            for text in ('{"score":0,"score":1}', '{"score":NaN}'):
+            for text in ('{"score":0,"score":1}', '{"score":NaN}', '{"score":1e999}'):
                 p.write_text(text)
                 with self.assertRaises(ValueError):
                     gate.load_json(p)
+
+
+    def test_loader_accepts_exact_limit_and_rejects_next_byte(self):
+        limit = 4 * 1024 * 1024
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "receipt.json"
+            path.write_bytes(b"{}" + b" " * (limit - 2))
+            self.assertEqual(gate.load_json(path), {})
+            path.write_bytes(b"{}" + b" " * (limit - 1))
+            with self.assertRaises(ValueError):
+                gate.load_json(path)
+
+    def test_loader_does_not_materialize_oversized_regular_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "receipt.json"
+            with path.open("wb") as output:
+                output.truncate(64 * 1024 * 1024)
+            # The old full-file read fails this test before it can allocate it.
+            with mock.patch.object(Path, "read_bytes", side_effect=AssertionError("unbounded read forbidden")):
+                with self.assertRaises(ValueError):
+                    gate.load_json(path)
+
+    def test_loader_rejects_symlink_and_special_file_before_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.json"
+            source.write_text("{}")
+            link = root / "alias.json"
+            link.symlink_to(source)
+            fifo = root / "pipe.json"
+            os.mkfifo(fifo)
+            for path in (link, fifo, root):
+                with self.subTest(path=path.name), mock.patch.object(Path, "read_bytes", side_effect=AssertionError("special input read forbidden")), self.assertRaises(ValueError):
+                    gate.load_json(path)
+
+    def test_loader_detects_file_change_during_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "receipt.json"
+            path.write_text("{}")
+            real_fstat = os.fstat
+            calls = []
+            def changing(descriptor):
+                calls.append(descriptor)
+                if len(calls) == 2:
+                    path.write_text('{"changed":true}')
+                return real_fstat(descriptor)
+            with mock.patch.object(os, "fstat", side_effect=changing), self.assertRaises(ValueError):
+                gate.load_json(path)
+
 
     def test_input_objects_are_not_mutated(self):
         before = json.dumps([self.p, self.r], sort_keys=True)

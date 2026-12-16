@@ -22,6 +22,7 @@ Needs ``trimesh`` (``pip install "atech[sim]"``), imported only when a GLB is re
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
 import shutil
@@ -33,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from atech.release_assets import ReleaseAssetError, cache_release_root, current_generation, parse_glb, publish_release, read_model_bytes, trusted_pin
 from atech.sim.geometry import Vec3, bounds
 from atech.sim.spec import SimSpec
 
@@ -216,26 +218,10 @@ _WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
 def _glb_chunks(path: Path) -> tuple[dict, bytes]:
-    import json
-    import struct
-
-    data = Path(path).read_bytes()
-    if len(data) < 20 or data[:4] != b"glTF":
-        raise MeshesUnavailableError(f"{path} is not a binary glTF (.glb)")
-    gltf: dict | None = None
-    binary = b""
-    offset = 12
-    while offset + 8 <= len(data):
-        length, kind = struct.unpack("<II", data[offset:offset + 8])
-        chunk = data[offset + 8:offset + 8 + length]
-        if kind == 0x4E4F534A:  # JSON
-            gltf = json.loads(chunk)
-        elif kind == 0x004E4942:  # BIN
-            binary = chunk
-        offset += 8 + length
-    if gltf is None:
-        raise MeshesUnavailableError(f"{path} has no JSON chunk")
-    return gltf, binary
+    try:
+        return parse_glb(read_model_bytes(path))
+    except (OSError, ReleaseAssetError) as error:
+        raise MeshesUnavailableError(f"GLB preflight failed: {error}") from error
 
 
 def _accessor(gltf: dict, binary: bytes, index: int) -> Any:
@@ -311,12 +297,17 @@ def _node_matrices(gltf: dict) -> list[tuple[Any, int]]:
         return t
 
     nodes = gltf.get("nodes", [])
-    scenes = gltf.get("scenes") or [{"nodes": list(range(len(nodes)))}]
+    child_nodes = {child for node in nodes for child in node.get("children", [])}
+    scenes = gltf.get("scenes") or [{"nodes": [i for i in range(len(nodes)) if i not in child_nodes]}]
     roots = scenes[gltf.get("scene", 0)].get("nodes", [])
     out: list[tuple[Any, int]] = []
     stack = [(i, np.eye(4)) for i in roots]
+    visited: set[int] = set()
     while stack:
         index, parent = stack.pop()
+        if type(index) is not int or not 0 <= index < len(nodes) or index in visited or len(visited) >= 4096:
+            raise MeshesUnavailableError("Invalid, repeated, cyclic or excessive scene node.")
+        visited.add(index)
         node = nodes[index]
         world = parent @ local(node)
         if "mesh" in node:
@@ -376,14 +367,14 @@ def _textured_triangles(gltf: dict, binary: bytes, material_index: int, convert:
     return np.vstack(verts_all), np.vstack(faces_all), np.vstack(uv_all)
 
 
-def read_glb(path: Path) -> list[MeshPart]:
+def read_glb(path: Path, *, source_bytes: bytes | None = None) -> list[MeshPart]:
     """One :class:`MeshPart` per material of a GLB, converted to +z up, with its glTF PBR."""
-    trimesh = _trimesh()
-    import numpy as np
-
     try:
-        scene = trimesh.load(Path(path), force="scene")
-        gltf, binary = _glb_chunks(Path(path))
+        raw = read_model_bytes(path) if source_bytes is None else source_bytes
+        gltf, binary = parse_glb(raw)
+        trimesh = _trimesh()
+        import numpy as np
+        scene = trimesh.load(file_obj=io.BytesIO(raw), file_type="glb", resolver=None, force="scene", process=False)
     except MeshesUnavailableError:
         raise
     except Exception as exc:  # trimesh raises many types for a bad file
@@ -477,12 +468,16 @@ class MeshLibrary:
         if not path.is_file():
             return None
         if slug not in self._cache:
+            try:
+                raw = read_model_bytes(path)
+            except (OSError, ReleaseAssetError) as error:
+                raise MeshesUnavailableError(f"GLB capture failed: {error}") from error
             self._cache[slug] = CadVisual(
                 slug=slug,
                 source=(f"{NOT_IN_RELEASE[slug]}, as {slug}.glb" if slug in NOT_IN_RELEASE
                         else f"{self.label}/{slug}.glb"),
-                sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-                parts=tuple(read_glb(path)),
+                sha256=hashlib.sha256(raw).hexdigest(),
+                parts=tuple(read_glb(path, source_bytes=raw)),
             )
         return self._cache[slug]
 
@@ -536,57 +531,32 @@ def fetch_glb_dir(
     tag: str = DEFAULT_TAG,
     *,
     cache_dir: Path | None = None,
+    expected_sha256: str | None = None,
     run: Callable[..., Any] = subprocess.run,
 ) -> Path:
-    """Download the release's GLBs with ``gh`` once; return the cached ``glb_plain/``.
+    """Fetch only a separately pinned archive, or verify its cached generation.
 
-    The release is private: ``gh`` must be logged in with access to
-    ``atechdotdev``. Only ``glb_plain/*.glb`` members are extracted, by base name.
+    Supply expected_sha256 or ATECH_RELEASE_SHA256 from a trusted release
+    review. Cache reuse rechecks the retained pinned ZIP and each model's
+    contents; a local receipt or the presence of any .glb file is insufficient.
     """
-    if not _TAG.fullmatch(tag):
-        raise MeshesUnavailableError(f"--fetch {tag!r}: not a release tag")
-    target = (cache_dir or default_cache_dir()) / "module-renders" / tag / GLB_FOLDER
-    if target.is_dir() and any(target.glob("*.glb")):
-        return target
-    gh = shutil.which("gh")
-    if gh is None:
-        raise MeshesUnavailableError(
-            f"--fetch needs the GitHub CLI `gh`, logged in with access to {RELEASE_REPO} "
-            f"(private). Or download {RELEASE_ASSET} yourself and pass --meshes <its {GLB_FOLDER}/>."
-        )
-    with tempfile.TemporaryDirectory() as tmp:
-        cmd = [gh, "release", "download", tag, "-R", RELEASE_REPO, "-p", RELEASE_ASSET, "-D", tmp, "--clobber"]
-        proc = run(cmd, capture_output=True, text=True)
-        if proc.returncode != 0:
-            detail = (proc.stderr or proc.stdout or "").strip()
-            raise MeshesUnavailableError(
-                f"`gh release download {tag} -R {RELEASE_REPO}` failed: {detail or 'no output'}. "
-                f"The repo is private: `gh auth status` must show access to atechdotdev."
-            )
-        zip_path = Path(tmp) / RELEASE_ASSET
-        if not zip_path.is_file():
-            raise MeshesUnavailableError(f"gh reported success but {RELEASE_ASSET} is not in {tmp}")
-        staging = target.with_name(f".{GLB_FOLDER}.partial")
-        if staging.exists():
-            shutil.rmtree(staging)
-        staging.mkdir(parents=True)
-        count = 0
-        with zipfile.ZipFile(zip_path) as zf:
-            for info in zf.infolist():
-                parts = Path(info.filename).parts
-                if info.is_dir() or GLB_FOLDER not in parts[:-1] or not parts[-1].endswith(".glb"):
-                    continue
-                name = Path(parts[-1]).name  # base name only: nothing escapes the folder
-                with zf.open(info) as src, open(staging / name, "wb") as dst:
-                    shutil.copyfileobj(src, dst)
-                count += 1
-        if count == 0:
-            shutil.rmtree(staging)
-            raise MeshesUnavailableError(f"{RELEASE_ASSET} of {tag} has no {GLB_FOLDER}/*.glb")
-        if target.exists():
-            shutil.rmtree(target)
-        staging.rename(target)
-    return target
+    try:
+        pin = trusted_pin(tag, expected_sha256)
+        target = cache_release_root(cache_dir or default_cache_dir(), tag, GLB_FOLDER)
+        cached = current_generation(target, pin, tag=tag, folder=GLB_FOLDER)
+        if cached is not None:
+            return cached
+        gh = shutil.which("gh")
+        if gh is None:
+            raise ReleaseAssetError("The GitHub CLI is required for this explicitly requested private release download.")
+        with tempfile.TemporaryDirectory() as tmp:
+            cmd = [gh, "release", "download", tag, "-R", RELEASE_REPO, "-p", RELEASE_ASSET, "-D", tmp]
+            proc = run(cmd, capture_output=True, text=True, timeout=120)
+            if proc.returncode != 0:
+                raise ReleaseAssetError("Release download failed; existing cached generations were preserved.")
+            return publish_release(Path(tmp) / RELEASE_ASSET, target, tag=tag, expected_sha256=pin, folder=GLB_FOLDER)
+    except (ReleaseAssetError, OSError, ValueError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
+        raise MeshesUnavailableError(f"Release verification failed: {error}") from error
 
 
 def mesh_library(meshes: Path | None = None, fetch: str | None = None, **kwargs: Any) -> MeshLibrary | None:

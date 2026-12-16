@@ -1,6 +1,6 @@
 # Daftar design handoffs
 
-This local adapter gives the design department four concrete OpenPencil operations: inspect a design, import static HTML into `.fig`, convert a supported design into a fresh `.fig`, and export SVG. It uses the real **`@open-pencil/cli` 0.16.0**, pinned with the complete npm lockfile. It does not call a model, connect to a live editor, or inherit a Figma account session.
+This local adapter gives the design department four concrete OpenPencil operations: inspect a design, import static HTML into `.fig`, convert a supported design into a fresh `.fig`, and export SVG. It uses the real **`@open-pencil/cli` 0.18.0**, pinned with the complete npm lockfile. It does not call a model, connect to a live editor, or inherit a Figma account session. Online font providers are disabled through OpenPencil's public font manager before the CLI loads; the network guard still rejects any unexpected request. Version 0.18 inspection returns `pages` as an array of metadata records; the older checked-in inspection example is preserved as historical evidence.
 
 The companion website saves each company's Figma file reference. Figma authorization is completed separately in VS Code or another supported MCP client. The official remote endpoint is `https://mcp.figma.com/mcp`; setup and available capabilities are documented by [Figma](https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/).
 
@@ -59,7 +59,7 @@ The verified path is an OpenPencil `.fig` round trip. Importing that file into t
 
 ## Source and license provenance
 
-OpenPencil's CLI package declares **MIT**. Its exact distributed license is retained in [licenses/openpencil-cli-0.16.0.txt](licenses/openpencil-cli-0.16.0.txt), with its SHA-256, npm integrity value and source links in [licenses/provenance.json](licenses/provenance.json). The repository distinguishes OpenPencil Cloud under Apache-2.0; this adapter runs the npm CLI locally. Dependency versions and integrity values are retained in `package-lock.json`.
+OpenPencil's CLI package declares **MIT**. Its current distributed license is retained in [licenses/openpencil-cli-0.18.0.txt](licenses/openpencil-cli-0.18.0.txt), with current package integrity in [licenses/provenance-0.18.0.json](licenses/provenance-0.18.0.json). The earlier 0.16.0 license and provenance remain preserved. The repository distinguishes OpenPencil Cloud under Apache-2.0; this adapter runs the npm CLI locally. Dependency versions and integrity values are retained in `package-lock.json`.
 
 Primary references:
 

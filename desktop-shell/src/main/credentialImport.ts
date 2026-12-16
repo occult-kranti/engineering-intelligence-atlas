@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { CredentialProvider, VaultStatus } from '../shared/contract';
 import { isCredentialProvider, validateKeyShape } from './vault';
+import { openRegularFile, sameFile } from './paths';
 
 const MAX_FILE_BYTES = 64 * 1024;
 const ENV_KEYS: Record<CredentialProvider, string[]> = {
@@ -21,10 +22,12 @@ export function importCredentialFromFile(filePath: string, provider: CredentialP
   let fd: number | undefined;
   const buffer = Buffer.alloc(MAX_FILE_BYTES + 1);
   try {
-    if (fs.lstatSync(filePath).isSymbolicLink()) return { ok: false, error: 'Choose a regular credential file, not a symbolic link.' };
-    fd = fs.openSync(filePath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    const selected = fs.lstatSync(filePath);
+    if (!selected.isFile() || selected.isSymbolicLink()) return { ok: false, error: 'Choose a regular credential file, not a link or special file.' };
+    // O_NONBLOCK also prevents a replacement FIFO from hanging before fstat.
+    fd = openRegularFile(filePath);
     const info = fs.fstatSync(fd);
-    if (!info.isFile() || info.size > MAX_FILE_BYTES || info.size === 0) return { ok: false, error: 'Credential file must be a nonempty regular file of at most 64 KiB.' };
+    if (!sameFile(selected, info) || info.size > MAX_FILE_BYTES || info.size === 0) return { ok: false, error: 'Credential file must be a nonempty regular file of at most 64 KiB.' };
     let size = 0;
     while (size < buffer.length) {
       const count = fs.readSync(fd, buffer, size, buffer.length - size, null);
@@ -32,6 +35,8 @@ export function importCredentialFromFile(filePath: string, provider: CredentialP
       size += count;
     }
     if (size > MAX_FILE_BYTES) return { ok: false, error: 'Credential file exceeds the 64 KiB limit.' };
+    const after = fs.fstatSync(fd);
+    if (size !== info.size || after.size !== info.size || after.mtimeMs !== info.mtimeMs || after.ctimeMs !== info.ctimeMs) return { ok: false, error: 'Credential file changed during import; existing credentials were preserved.' };
     const key = parseCredential(buffer.subarray(0, size).toString('utf8'), provider);
     if (key === null) return { ok: false, error: 'Use a single key, a matching environment assignment, or JSON with one matching provider key.' };
     const stored = vault.setKey(provider, key);

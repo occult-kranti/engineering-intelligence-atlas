@@ -76,3 +76,25 @@ References were checked on 2026-11-21. Read the relevant section for the current
 Use [project-research-consolidation](../../skills/project-research-consolidation/SKILL.md) to reconcile current repository and artifact state before changing company setup. Use [round-based-skill-evolution](../../skills/round-based-skill-evolution/SKILL.md) for observed procedural defects. Retain [native graph memory](../../skills/graph-memory-research/SKILL.md), reuse existing workers, and distinguish a saved setup draft from executed assignments, tool availability and deployment.
 
 See the [runtime skill and source map](research-skill-map.json) for exact public revisions and availability limits. These assignments describe work; they do not grant executable capabilities.
+
+## Scoped chat sessions and department workflow
+
+Use [donna-session-orchestrator](../../skills/donna-session-orchestrator/SKILL.md)
+for a ChatGPT, Claude, VS Code or desktop handoff into an existing scoped Donna
+session. Read actual status before claiming a connection. Carry company and
+department IDs, commit/branch, skill/tool hashes, session revision, expiry and
+budget into the task packet; preserve old pins when a newer version appears.
+
+Use the [department skill workflow](../../organization/Donna-Skills-and-Department-Workflow.md)
+and `scripts/skill-registry.mjs` to select bounded skill/document metadata with
+actual content revisions. The registry reuses the existing resource catalog.
+Department templates and selected capabilities are descriptive; the runtime
+separately admits `read`, `jobs.enqueue`, `jobs.cancel` and `handoff.write`.
+Neither a skill selection nor a `vastai` runtime label authorizes infrastructure
+changes. Record missing connections and untested native/provider acceptance.
+
+Keep improvements as evidence-backed, version-pinned proposals until the
+authorized patch and independent checks are accepted. Preserve source backups;
+use the [backup verification contract](../../tools/BACKUP_VERIFICATION.md) for a
+read-only content review with an independent manifest. A handoff records useful
+progress and the next action without credentials or private reasoning traces.

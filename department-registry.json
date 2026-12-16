@@ -1,0 +1,847 @@
+{
+  "schemaVersion": 1,
+  "registryVersion": "2026-12-15-department-workflow-v1",
+  "resourceCatalogPath": "company/role-library/resource-catalog.json",
+  "roleIndexPath": "company/role-library/index.json",
+  "policy": {
+    "metadataOnly": true,
+    "capabilityGrants": false,
+    "automaticExecution": false,
+    "adaptation": "proposal-only"
+  },
+  "departments": [
+    {
+      "id": "coordination",
+      "title": "Donna and department coordination",
+      "roleKeys": [
+        "donna",
+        "ceo",
+        "subdirector",
+        "directory-steward"
+      ],
+      "taskKeywords": [
+        "session",
+        "handoff",
+        "department",
+        "organization",
+        "workflow",
+        "planning"
+      ],
+      "documents": [
+        "company/role-library/donna.md",
+        "organization/Donna-Skills-and-Department-Workflow.md",
+        "organization/Donna-Chat-Control-and-Operations.md"
+      ]
+    },
+    {
+      "id": "engineering",
+      "title": "Software and runtime engineering",
+      "roleKeys": [
+        "engineering",
+        "backend",
+        "frontend-extensions",
+        "database-cache"
+      ],
+      "taskKeywords": [
+        "code",
+        "runtime",
+        "api",
+        "debug",
+        "model",
+        "gpu",
+        "local",
+        "vastai"
+      ],
+      "documents": [
+        "company/role-library/engineering.md",
+        "company/role-library/backend.md"
+      ]
+    },
+    {
+      "id": "research",
+      "title": "Scientific and evidence research",
+      "roleKeys": [
+        "research-knowledge",
+        "newton",
+        "tesla",
+        "paired-research",
+        "resonance-advisor",
+        "research-skeptic"
+      ],
+      "taskKeywords": [
+        "research",
+        "sources",
+        "proof",
+        "evidence",
+        "physics",
+        "biology",
+        "chemistry"
+      ],
+      "documents": [
+        "company/role-library/research-knowledge.md"
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Spatial and product design",
+      "roleKeys": [
+        "design-architecture",
+        "figma-design-systems",
+        "math-geometry",
+        "music-arts"
+      ],
+      "taskKeywords": [
+        "design",
+        "geometry",
+        "mesh",
+        "architecture",
+        "3d",
+        "game"
+      ],
+      "documents": [
+        "company/role-library/design-architecture.md",
+        "company/role-library/math-geometry.md"
+      ]
+    },
+    {
+      "id": "quality-security",
+      "title": "Quality and defensive security",
+      "roleKeys": [
+        "qa",
+        "security"
+      ],
+      "taskKeywords": [
+        "test",
+        "audit",
+        "security",
+        "regression",
+        "verification",
+        "backup"
+      ],
+      "documents": [
+        "company/role-library/qa.md",
+        "company/role-library/security.md",
+        "tools/BACKUP_VERIFICATION.md"
+      ]
+    },
+    {
+      "id": "knowledge-release",
+      "title": "Knowledge and release stewardship",
+      "roleKeys": [
+        "knowledge",
+        "github-release",
+        "directory-steward"
+      ],
+      "taskKeywords": [
+        "archive",
+        "handoff",
+        "release",
+        "provenance",
+        "memory",
+        "repository"
+      ],
+      "documents": [
+        "company/role-library/knowledge.md",
+        "company/role-library/github-release.md"
+      ]
+    }
+  ],
+  "skillProfiles": [
+    {
+      "skill": "agent-research-director",
+      "departments": [
+        "coordination",
+        "research"
+      ],
+      "taskKeywords": [
+        "delegate",
+        "specialist",
+        "task graph",
+        "research team",
+        "evaluation"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "agent-research-director"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Bound specialist scope, tools, retries, evidence and budgets before dispatch."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "ai-open-model-research",
+      "departments": [
+        "research",
+        "engineering"
+      ],
+      "taskKeywords": [
+        "model comparison",
+        "open weights",
+        "benchmark",
+        "license",
+        "hardware fit"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "ai-open-model-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Model metadata is not an installed model or verified inference result."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "local-model-runtime-engineering",
+      "departments": [
+        "engineering"
+      ],
+      "taskKeywords": [
+        "ollama",
+        "llama.cpp",
+        "inference",
+        "vram",
+        "gpu",
+        "local model",
+        "vastai"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "local-model-runtime-engineering"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Use an already authorized runtime; verify installed versions, model provenance and hardware fit before execution.",
+        "A runtime label grants no downloads, model installation or infrastructure control."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "engineering-organization-architect",
+      "departments": [
+        "coordination",
+        "engineering"
+      ],
+      "taskKeywords": [
+        "department",
+        "roles",
+        "organization",
+        "responsibility",
+        "staffing"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "engineering-organization-architect"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Department templates are proposals until mapped to existing company identities and accepted through native controls."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "engineering-job-market-intelligence",
+      "departments": [
+        "coordination",
+        "research"
+      ],
+      "taskKeywords": [
+        "hiring",
+        "careers",
+        "job market",
+        "skills matrix"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "engineering-job-market-intelligence"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Use authorized public sources; no private profile collection or automatic outreach."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "defensive-reverse-engineering",
+      "departments": [
+        "quality-security",
+        "engineering"
+      ],
+      "taskKeywords": [
+        "malware",
+        "binary",
+        "reverse engineering",
+        "provenance",
+        "forensics"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "defensive-reverse-engineering"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Require a provided lab target or explicit authorization; executable samples remain untrusted and are not run by selection."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "spatial-3d-production-engineering",
+      "departments": [
+        "design",
+        "engineering"
+      ],
+      "taskKeywords": [
+        "blender",
+        "3d",
+        "mesh",
+        "gltf",
+        "manufacturing",
+        "accessibility"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "spatial-3d-production-engineering"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Use installed reviewed tools for bounded synthetic assets; physical production requires separate evidence and authority."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "game-reconstruction-engineering",
+      "departments": [
+        "design",
+        "engineering"
+      ],
+      "taskKeywords": [
+        "game",
+        "scene",
+        "three.js",
+        "reconstruction",
+        "rom"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "game-reconstruction-engineering"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Respect source/asset rights and explicit target scope; selection does not authorize a model download or binary execution."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "computational-geometry-engineering",
+      "departments": [
+        "design",
+        "research"
+      ],
+      "taskKeywords": [
+        "geometry",
+        "mesh audit",
+        "topology",
+        "tolerance",
+        "units"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "computational-geometry-engineering"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Verify numerical assumptions and installed tool versions; run untrusted geometry only within reviewed resource bounds."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "architecture-and-built-heritage-research",
+      "departments": [
+        "design",
+        "research"
+      ],
+      "taskKeywords": [
+        "architecture",
+        "heritage",
+        "bim",
+        "conservation",
+        "provenance"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "architecture-and-built-heritage-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Cultural and source review is required; a design or model is not engineering or conservation certification."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "mathematics-research",
+      "departments": [
+        "research",
+        "design"
+      ],
+      "taskKeywords": [
+        "mathematics",
+        "proof",
+        "symbolic",
+        "formal verification",
+        "theorem"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "mathematics-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Read actual sources and independently check load-bearing derivations; tool and proof status remain explicit."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "physics-research",
+      "departments": [
+        "research"
+      ],
+      "taskKeywords": [
+        "physics",
+        "simulation",
+        "units",
+        "uncertainty",
+        "mechanism"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "physics-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Preserve units, assumptions and uncertainty; a simulation is not a physical experiment or certification."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "chemistry-research",
+      "departments": [
+        "research"
+      ],
+      "taskKeywords": [
+        "chemistry",
+        "materials",
+        "molecules",
+        "spectroscopy"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "chemistry-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Use literature and bounded dry computation; no hazardous synthesis or operational wet-lab procedure."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "biology-research",
+      "departments": [
+        "research"
+      ],
+      "taskKeywords": [
+        "biology",
+        "genomics",
+        "omics",
+        "ecology",
+        "sequence"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "biology-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Use source-grounded dry analysis; no hazardous wet-lab, pathogen enhancement or clinical interpretation."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "science-history-research",
+      "departments": [
+        "research"
+      ],
+      "taskKeywords": [
+        "history",
+        "patent",
+        "quotation",
+        "archive",
+        "priority"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "science-history-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Preserve editions, dates and primary-source provenance; attribution is not modern scientific validation."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "graph-memory-research",
+      "departments": [
+        "knowledge-release",
+        "research",
+        "coordination"
+      ],
+      "taskKeywords": [
+        "memory",
+        "graph",
+        "correction",
+        "cache",
+        "temporal",
+        "brain"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "graph-memory-research"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Read only authorized company scopes; preserve corrections, source versions and bounded packet limits."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "agent-reach-ops",
+      "departments": [
+        "research",
+        "engineering",
+        "quality-security"
+      ],
+      "taskKeywords": [
+        "platform",
+        "transcript",
+        "comments",
+        "agent reach",
+        "retrieval"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "agent-reach-ops"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Prefer existing connectors/public sources; Agent Reach must already be reviewed, installed and authorized for the exact action.",
+        "A skill assignment does not authorize session import, posting, account rotation or a dependency installation."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "project-research-consolidation",
+      "departments": [
+        "knowledge-release",
+        "coordination"
+      ],
+      "taskKeywords": [
+        "repository",
+        "artifact",
+        "reconcile",
+        "handoff",
+        "consolidation"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "project-research-consolidation"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Use available pinned repositories and artifacts; missing historical content remains missing."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "round-based-skill-evolution",
+      "departments": [
+        "coordination",
+        "quality-security"
+      ],
+      "taskKeywords": [
+        "skill improvement",
+        "regression",
+        "forward test",
+        "adaptation",
+        "evaluation"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "round-based-skill-evolution"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Prepare a version-pinned proposal and independent evaluation; never self-approve permissions or change an active job pin."
+      ],
+      "documents": [],
+      "requiredTaskTerms": []
+    },
+    {
+      "skill": "olympus-evidence-rounds",
+      "departments": [
+        "research",
+        "quality-security"
+      ],
+      "taskKeywords": [
+        "olympus",
+        "case round",
+        "temporal evidence",
+        "skeptical review"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "olympus-evidence-rounds"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Apply only to scoped Olympus case work and retain privacy/source-admission holds."
+      ],
+      "documents": [],
+      "requiredTaskTerms": [
+        "olympus"
+      ]
+    },
+    {
+      "skill": "olympus-project-archive",
+      "departments": [
+        "knowledge-release"
+      ],
+      "taskKeywords": [
+        "olympus",
+        "archive",
+        "published branches",
+        "recoverable artifacts"
+      ],
+      "additionalRoleKeys": [],
+      "resourceRoutes": [
+        "olympus-project-archive"
+      ],
+      "requiredCapabilities": [
+        "read"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Apply only to authorized Olympus artifacts; preserve held records and do not claim missing content was recovered."
+      ],
+      "documents": [],
+      "requiredTaskTerms": [
+        "olympus"
+      ]
+    },
+    {
+      "skill": "donna-session-orchestrator",
+      "departments": [
+        "coordination",
+        "quality-security",
+        "knowledge-release"
+      ],
+      "taskKeywords": [
+        "chatgpt",
+        "claude",
+        "session",
+        "checkpoint",
+        "handoff",
+        "backup",
+        "department"
+      ],
+      "additionalRoleKeys": [
+        "donna",
+        "subdirector"
+      ],
+      "resourceRoutes": [
+        "donna-session-orchestrator"
+      ],
+      "requiredCapabilities": [
+        "read",
+        "handoff.write"
+      ],
+      "runtimeKinds": [
+        "local",
+        "vastai",
+        "remote"
+      ],
+      "runtimeConstraints": [
+        "Verify actual scoped connection, workspace revision, expiry and budget; no live pairing is inferred from metadata.",
+        "Reuse an existing local/Vast/remote runtime; do not rent, delete, reset, terminate or reconfigure infrastructure."
+      ],
+      "documents": [
+        "organization/Donna-Skills-and-Department-Workflow.md",
+        "tools/BACKUP_VERIFICATION.md",
+        "tools/DAFTAR_RUNTIME_MCP.md"
+      ],
+      "requiredTaskTerms": []
+    }
+  ]
+}

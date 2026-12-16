@@ -10,7 +10,7 @@ atech sim-assets distance_sensor icm40608 --out sim_assets
 atech sim-assets --all --board 14port --format mjcf,urdf --out sim_assets
 atech sim-assets my_sensor --modules-path ./my_modules --out sim_assets
 atech sim-assets --all --board 14port --out sim_assets --meshes ~/atech_glb/glb_plain   # real CAD
-atech sim-assets --all --board 14port --out sim_assets --fetch                          # same, via gh
+atech sim-assets --all --board 14port --out sim_assets --fetch v1.7 --release-sha256 "$ATECH_RELEASE_SHA256"
 ```
 
 `atech guide sim` prints this page.
@@ -54,9 +54,29 @@ The visual geometry can be Atech's production CAD instead of boxes. The meshes a
 
 - `--meshes DIR`: an unzipped `glb_plain/` folder.
 - `--fetch [TAG]`: downloads the release (default `v1.7`) with the GitHub CLI.
-  `gh` must be logged in with access to `atechdotdev`. The GLBs are cached in
+  Supply the separately reviewed archive SHA-256 with `--release-sha256` or
+  `ATECH_RELEASE_SHA256` first. A hash generated from this same download or a
+  floating release tag is not an independent trust root. `gh` must have authorized
+  access to `atechdotdev`. The GLBs are cached in
   `~/.cache/atech/module-renders/<TAG>/glb_plain` (`$ATECH_CACHE_DIR` or
-  `$XDG_CACHE_HOME` move it). Write `--fetch` after the module names, or give a tag.
+  `$XDG_CACHE_HOME` move it). Each verified download creates an immutable
+  `.releases/<sha256>-<id>/` generation containing the original ZIP. Only then is
+  `CURRENT.json` atomically selected. Existing loose models and old generations
+  remain unchanged. Cache reuse verifies the retained pinned archive and exact
+  selected-file contents; the presence of a GLB or a self-written receipt does
+  not qualify it. Corruption and a full eight-generation history require review,
+  without automatic replacement or pruning. Write `--fetch` after module names,
+  or give a tag.
+
+The release preflight accepts bounded stored/deflated ZIP files, checks every
+file's CRC while reading it, rejects unsafe/duplicate/link paths, and requires
+models plus one manifest. GLB preflight validates the complete chunk envelope and
+JSON, rejects external/data URIs, cyclic/multiple-parent scene graphs and
+excessive declared allocations. These checks are structural; they do not prove
+malware absence, geometric correctness or safe behavior of all optional native
+parsers. A manually selected `--meshes` directory is an explicit local input,
+not an authenticated release. Geometry libraries run only when export is
+explicitly requested, from one bounded byte snapshot whose hash is recorded.
 
 Reading a GLB needs `trimesh` (in `atech[sim]`). The GLB frame (+y up, origin at
 the footprint centre, shell bottom on y = 0, outer face toward -z) is converted to
@@ -109,7 +129,8 @@ release has it.
 ```python
 from atech import sim
 
-meshes = sim.mesh_library(meshes="~/atech_glb/glb_plain")   # or fetch="v1.7"
+meshes = sim.mesh_library(meshes="~/atech_glb/glb_plain")
+# Or: sim.mesh_library(fetch="v1.7", expected_sha256=reviewed_archive_sha256)
 sim.export(["button"], ["usd", "mjcf"], "out", meshes=meshes,
            on_note=lambda asset, note: print(asset, note))
 ```

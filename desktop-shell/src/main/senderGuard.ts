@@ -12,21 +12,35 @@ import type { WebContents } from 'electron';
 
 export interface SenderLike {
   sender: WebContents | { id: number };
-  senderFrame?: { url: string; top?: { url: string } | null } | null;
+  senderFrame?: FrameLike | null;
+}
+
+interface FrameLike { url: string; top?: FrameLike | null }
+
+/** The chrome document may use anchors, but may not become another file. */
+export function isShellDocumentUrl(raw: string, expected: string): boolean {
+  try {
+    const actual = new URL(raw);
+    const pinned = new URL(expected);
+    if (actual.protocol !== 'file:' || pinned.protocol !== 'file:' || actual.hostname || pinned.hostname) return false;
+    actual.hash = '';
+    pinned.hash = '';
+    return actual.href === pinned.href;
+  } catch { return false; }
 }
 
 export function isTrustedLocalSender(
   event: SenderLike,
-  shellWebContents: { id: number } | null,
+  shellWebContents: { id: number; mainFrame?: FrameLike } | null,
+  expectedDocumentUrl?: string,
 ): boolean {
   if (shellWebContents === null) return false;
   if (event.sender.id !== shellWebContents.id) return false;
-  const frameUrl = event.senderFrame?.url;
-  if (typeof frameUrl !== 'string' || !frameUrl.startsWith('file://')) return false;
-  // The bridge lives only on the top-level chrome page; reject subframes.
-  const topUrl = event.senderFrame?.top?.url;
-  if (typeof topUrl === 'string' && topUrl !== frameUrl) return false;
-  return true;
+  const frame = event.senderFrame;
+  // Equal URLs do not establish frame identity: an iframe can load the same
+  // document. Electron's actual main frame is the authority, not page input.
+  if (!frame || frame !== shellWebContents.mainFrame || frame.top !== frame) return false;
+  return typeof expectedDocumentUrl === 'string' && isShellDocumentUrl(frame.url, expectedDocumentUrl);
 }
 
 export class UntrustedSenderError extends Error {

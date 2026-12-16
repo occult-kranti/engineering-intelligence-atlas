@@ -12,7 +12,7 @@ const KEY = 'synthetic-fixture-credential-value-0001';
 const SK_SHAPED = ['s', 'k', '-', 'FAKEFIXTURE', '0123456789'].join('');
 
 function fakeResponse(body: unknown, ok = true, status = 200): Response {
-  return { ok, status, json: async () => body } as unknown as Response;
+  return new Response(JSON.stringify(body), { status: ok ? status : 401, headers: { 'content-type': 'application/json' } });
 }
 
 describe('provider model discovery (live list calls, fake fetch)', () => {

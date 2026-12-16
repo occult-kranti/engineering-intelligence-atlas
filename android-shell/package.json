@@ -20,5 +20,11 @@
   "dependencies": {
     "@capacitor/core": "^8.6.2",
     "@capacitor/preferences": "^8.0.1"
+  },
+  "overrides": {
+    "tar": "8.1.9"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -1,0 +1,506 @@
+{
+  "schema": "donna-public-security-review/v1",
+  "reportDate": "2026-12-15",
+  "timezone": "America/New_York",
+  "repository": "occult-kranti/engineering-intelligence-atlas",
+  "baselineCommit": "239331a481a727ad48ffb35499a7f6bff12e448a",
+  "implementationBranch": "feat/donna-security-control-20261215",
+  "finalCommit": null,
+  "status": "source-remediation-verified-with-open-release-gates",
+  "publicationStatus": "Final local integration recorded. Source publication and GitHub CI receipt are recorded separately; native and installed acceptance remain open.",
+  "distributionAllowed": false,
+  "malwareClearance": "not-cleared",
+  "confirmedMalware": false,
+  "preservation": {
+    "baselineTrackedFilesVerified": 2824,
+    "baselineContentChanges": 0,
+    "repositoryArchivePathsIntegrityChecked": 25,
+    "originalGpuArchiveAvailable": false,
+    "originalGpuArchiveRestorabilityVerified": false,
+    "originalArchiveModified": false,
+    "infrastructureRestartedOrDestroyed": false
+  },
+  "baselineReview": {
+    "skills": 21,
+    "skillAndProtocolAndArchiveFiles": 150,
+    "uniqueTextContentsFullyReviewed": 107,
+    "hashIdenticalTextCopies": 22,
+    "dependencyExactVersions": 2047,
+    "affectedExactVersions": 51,
+    "affectedPackageNames": 34
+  },
+  "dependencies": {
+    "method": "OSV exact public package/version queries and npm audits of lockfiles; these are advisory matches, not exploit or malware verdicts.",
+    "currentExactVersions": 1805,
+    "currentAffectedExactVersions": 1,
+    "currentAdvisoryRecordMatches": 1,
+    "changedDenominator": true,
+    "comparisonCaveat": "The dependency graph changed from 2047 exact versions to 1805. Preserve the 51-version baseline; do not present this as an unchanged-population percentage reduction.",
+    "remaining": [
+      {
+        "ecosystem": "npm",
+        "package": "glob",
+        "version": "7.2.3",
+        "advisory": "GHSA-c6wh-w8c3-cv3g",
+        "lockfile": "desktop-shell/package-lock.json",
+        "status": "open-packaging-gate"
+      }
+    ],
+    "npmLocksWithZeroReportedVulnerabilities": 6,
+    "npmLocksAudited": 7,
+    "npmResults": [
+      {
+        "project": "desktop-shell",
+        "counts": {
+          "info": 0,
+          "low": 0,
+          "moderate": 10,
+          "high": 0,
+          "critical": 0,
+          "total": 10
+        }
+      },
+      {
+        "project": "cloud-workspace",
+        "counts": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        }
+      },
+      {
+        "project": "site-source",
+        "counts": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        }
+      },
+      {
+        "project": "design-tools",
+        "counts": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        }
+      },
+      {
+        "project": "android-shell",
+        "counts": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        }
+      },
+      {
+        "project": "vscode-extension",
+        "counts": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        }
+      },
+      {
+        "project": "integrations/heritage-assets",
+        "counts": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        }
+      }
+    ],
+    "npmDesktopInterpretation": "Ten moderate affected dependency nodes from the same remaining glob advisory; not ten independent advisory records.",
+    "reviewedLockfileSha256": {
+      "desktop-shell/package-lock.json": "2df150320c12a26aba845491c643ce00575a3db315711c1a0026b44f75f52eca",
+      "cloud-workspace/package-lock.json": "0d0e90bd71070a5109376c0387424f6334a2cb9f851e75856f52e08e302ba58f",
+      "site-source/package-lock.json": "c13f1aa7e412b395418100de2d51d6c2b906fe6446bbf6b6cef1c7b13e60a8ca",
+      "design-tools/package-lock.json": "94962fc2af4ba420eaddfa7e6ae32018348e1ac0209b84e53e4a2823536aacd3",
+      "vscode-extension/package-lock.json": "00d3631c290d939279dd761cf448cc9d2c45cbe080b96fdc6c399f18d8ef111d",
+      "android-shell/package-lock.json": "cba33f5b55a1b8f9c564bc0e48577c4f4118f3b4158e8d72e3c6e62a7a67570b",
+      "integrations/heritage-assets/package-lock.json": "c145a358c75ac0bf1de67b3d56e62f6aa42df3968df585f470c85d9143c69768",
+      "native-core/Cargo.lock": "72ac5f1903c4e0d431f3013bf91edf06baa4da66ca39f85019a43d03b2cd8266"
+    },
+    "pythonResolvedLockAvailable": false
+  },
+  "malwareReview": {
+    "hashReputation": {
+      "queriedHashes": 185,
+      "existingReports": 116,
+      "unknownHashes": 69,
+      "reportsWithNoDetection": 110,
+      "flaggedHashes": 6,
+      "fileBytesUploaded": false,
+      "freshRescanRequested": false,
+      "unresolved": [
+        {
+          "artifact": "electron-winstaller-5.4.0.tgz",
+          "sha256": "47af97b326224acce783b4bceb5b53e4bd275e76eaf08fe20ffe3eb19480adb1",
+          "maliciousEngineLabels": 2,
+          "analysisDate": "2026-12-02T06:58:36Z",
+          "status": "unresolved"
+        },
+        {
+          "artifact": "electron-winstaller@5.4.0:package/vendor/Setup.exe",
+          "sha256": "1e47eb606dad4c5c1568cfb8f4e970e1051ba5806aedb1ff3256284a8280d83b",
+          "maliciousEngineLabels": 1,
+          "analysisDate": "2026-12-14T18:14:37Z",
+          "status": "unresolved"
+        },
+        {
+          "artifact": "electron-winstaller@5.4.0:package/vendor/nuget.exe",
+          "sha256": "61704f7dbe233980992f2a00ef9baacf64a8b157d688a4a4be6b7a2eaea02828",
+          "maliciousEngineLabels": 2,
+          "analysisDate": "2026-11-02T03:00:48Z",
+          "status": "unresolved"
+        },
+        {
+          "artifact": "electron-winstaller@5.4.0:package/vendor/signtool.exe",
+          "sha256": "92a0afe94ccebcd877c3c7b05e80e8ad748f2c64959c431b88e7a7a1e5ce115f",
+          "maliciousEngineLabels": 1,
+          "analysisDate": "2026-12-09T03:22:47Z",
+          "status": "unresolved"
+        },
+        {
+          "artifact": "electron-winstaller@5.4.0:package/vendor/SyncReleases.exe",
+          "sha256": "c2a2c78e0912a6576517fc69ffd32793134f1a5b2b066279de3757c76c501548",
+          "maliciousEngineLabels": 1,
+          "analysisDate": "2026-10-10T20:07:45Z",
+          "status": "unresolved"
+        },
+        {
+          "artifact": "electron-winstaller@5.4.0:package/vendor/StubExecutable.exe",
+          "sha256": "d823e6d954f7e445fbbb5c04e40a39cf248a3621f9eccbafdf3f0f1e7acb11dd",
+          "maliciousEngineLabels": 1,
+          "analysisDate": "2026-10-26T16:15:40Z",
+          "status": "unresolved"
+        }
+      ]
+    },
+    "clamav": {
+      "engine": "1.5.5",
+      "engineSignatureVerified": true,
+      "loadedSignatures": 341233,
+      "databasesUsed": [
+        "daily.cvd",
+        "bytecode.cvd"
+      ],
+      "missingDatabase": "main.cvd",
+      "missingReason": "Official download returned HTTP 429; cooldown respected.",
+      "completeCoverage": false,
+      "nonemptyRepositoryFilesScanned": 2820,
+      "emptyFilesAccountedFor": 4,
+      "packageTarballsScanned": 13,
+      "detections": 0
+    },
+    "interpretation": "No confirmed malware was established. Partial signature coverage and unresolved mixed reputation reports prevent a clean verdict. Flagged downloaded executables were not run."
+  },
+  "testAccounting": {
+    "summedUniqueTotal": null,
+    "rule": "Rows overlap; the combined Node run preceded four additional passing worktree account tests. Do not sum these rows or count unavailable native acceptance as passes.",
+    "finalRerunsPending": false
+  },
+  "tests": [
+    {
+      "suite": "backup verifier",
+      "pass": 43,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "source": "scripts/test_backup_verify.py"
+    },
+    {
+      "suite": "skill registry and existing resource router",
+      "pass": 40,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "source": "scripts/skill-registry.test.mjs"
+    },
+    {
+      "suite": "skills and Atech offline security",
+      "pass": 125,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "breakdown": {
+        "snapshotPreservation": 11,
+        "evaluationGate": 37,
+        "meshAudit": 25,
+        "atech": 52
+      },
+      "source": "projects/atech-hardware-studio/sdk/tests/run_offline_security.py"
+    },
+    {
+      "suite": "department job worktree",
+      "pass": 29,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass-after-effective-account-rewrite-fix",
+      "source": "tools/donna-job-worktree.test.mjs"
+    },
+    {
+      "suite": "role references and office worker",
+      "pass": 77,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "source": "desktop-shell/tests/role-references.test.ts"
+    },
+    {
+      "suite": "VS Code permanent",
+      "pass": 76,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "source": "vscode-extension/test"
+    },
+    {
+      "suite": "VS Code independent synthetic stress",
+      "pass": 32,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "baseline": {
+        "pass": 15,
+        "fail": 17
+      }
+    },
+    {
+      "suite": "desktop independent boundary harness",
+      "pass": 28,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "baseline": {
+        "pass": 9,
+        "fail": 19
+      }
+    },
+    {
+      "suite": "Donna combined existing and new regressions",
+      "pass": 80,
+      "fail": 0,
+      "skip": 3,
+      "status": "recorded-pass-with-native-skips",
+      "source": "projects/research-memory-atlas/tests"
+    },
+    {
+      "suite": "Donna independent memory edges",
+      "pass": 13,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass"
+    },
+    {
+      "suite": "Donna independent headless edges",
+      "pass": 12,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass"
+    },
+    {
+      "suite": "control sessions",
+      "pass": 46,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "source": "headless-runtime/test/control-sessions.test.mjs"
+    },
+    {
+      "suite": "control session UI",
+      "targetCases": 13,
+      "pass": 13,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass-structural-axe-included",
+      "source": "desktop-shell/tests/control-session-panel.mjs"
+    },
+    {
+      "suite": "full desktop final local integration",
+      "pass": 689,
+      "fail": 10,
+      "status": "incomplete-native-unavailable",
+      "failureReason": "Missing native executable; not a passing integration gate.",
+      "skip": 0,
+      "total": 699
+    },
+    {
+      "suite": "headless plus MCP and helper combined local integration",
+      "pass": 230,
+      "fail": 8,
+      "skip": 14,
+      "status": "incomplete-native-unavailable",
+      "failureReason": "Eight creative-setup tests failed with native_spawn_failed / atlas-core ENOENT; fourteen native-dependent cases skipped.",
+      "total": 252,
+      "note": "Includes the earlier 25-case helper suite; four additional account tests passed separately in the final 29-case helper run."
+    },
+    {
+      "suite": "runtime inventory, handoff, owner CLI and MCP peer review",
+      "pass": 61,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass",
+      "breakdown": {
+        "inventory": 14,
+        "handoff": 11,
+        "ownerCli": 3,
+        "MCP": 33
+      },
+      "newFailuresReproducedBeforeFix": 9
+    },
+    {
+      "suite": "full renderer interaction",
+      "checks": 361,
+      "status": "recorded-pass",
+      "visualAcceptance": false
+    },
+    {
+      "suite": "cloud workspace",
+      "pass": 124,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass"
+    },
+    {
+      "suite": "website server and client",
+      "pass": 85,
+      "fail": 0,
+      "skip": 22,
+      "status": "recorded-pass-with-service-dependent-skips"
+    },
+    {
+      "suite": "design tool regressions",
+      "pass": 6,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass"
+    },
+    {
+      "suite": "real OpenPencil offline roundtrip",
+      "operations": 4,
+      "status": "recorded-pass",
+      "networkAttempts": 0,
+      "providerCalls": 0,
+      "toolVersion": "0.18.0"
+    },
+    {
+      "suite": "release gate regressions",
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "status": "recorded-pass"
+    }
+  ],
+  "beforeAfter": [
+    {
+      "case": "VS Code retained context subscriptions over 400 view replacements",
+      "before": "16 to 816",
+      "after": "15 to 15; active view listeners return to zero at disposal"
+    },
+    {
+      "case": "VS Code large synthetic display",
+      "fixtureBytes": 566561,
+      "beforeNodes": 18534,
+      "afterNodes": 1715,
+      "limitation": "Synthetic DOM; not browser paint or installed extension latency."
+    },
+    {
+      "case": "Donna final packet byte cap",
+      "before": "1044 bytes returned for a 1024-byte request",
+      "after": "Complete return including cache metadata fits the requested bound."
+    },
+    {
+      "case": "Donna graph traversal at 12000 nodes and 48000 edges",
+      "beforeMs": 9512.86,
+      "afterMs": 1152.99,
+      "limitation": "One bounded timing sample; 120 repeated smaller queries were slower after the fix."
+    },
+    {
+      "case": "Desktop concurrent download publication",
+      "before": "A second stream changed a published verified fixture after its own verification failed.",
+      "after": "Exclusive destination ownership and publication preserve verified bytes."
+    }
+  ],
+  "donnaRoleIntegration": {
+    "machineBriefUpdated": true,
+    "machineBriefBytes": 2838,
+    "examples": 9,
+    "freshSkills": [
+      "skills/agent-research-director/SKILL.md",
+      "skills/donna-session-orchestrator/SKILL.md"
+    ],
+    "existingEmployeesMigrated": false,
+    "capabilityGrantsChanged": false
+  },
+  "remainingGates": [
+    "Resolve the remaining glob packaging advisory through a compatible reviewed build chain and packaging tests.",
+    "Resolve six installer/package reputation flags and obtain complete malware scanning coverage.",
+    "Build and test the native core, installed VS Code, packaged Electron/keychain, and real visual/accessibility flows for the release commit.",
+    "Connect a packaged runtime to an explicitly reviewed checkout; current installed layout lacks the Git checkout and copied MCP-helper path and fails closed.",
+    "Verify real ChatGPT/Claude private MCP connection and actual local/Vast runtime acceptance without treating runtime labels as infrastructure grants.",
+    "Verify the actual historical GPU archive against an independently trusted source manifest when both are available.",
+    "Record publication and GitHub CI evidence for the implementation commit; do not clear open distribution gates merely because source was pushed."
+  ],
+  "sourceReferences": [
+    "tools/BACKUP_VERIFICATION.md",
+    "organization/Donna-Chat-Control-and-Operations.md",
+    "organization/Donna-Skills-and-Department-Workflow.md",
+    "security/release-gates.json",
+    "tools/release-security-gate.mjs"
+  ],
+  "provenance": {
+    "rawEvidencePublished": false,
+    "sourceRecordNames": [
+      "audit-summary.json",
+      "preservation-check.json",
+      "clamav-coverage.json",
+      "osv-after-remediation.json",
+      "npm-audit-after-remediation.json",
+      "desktop-deep-review.json",
+      "vscode-deep-review.json",
+      "donna-runtime-deep-review.json",
+      "control-session-hardening.json",
+      "backup-verifier-review.json",
+      "skill-department-workflow-review.json",
+      "skill-atech-remediation.json",
+      "donna-job-worktree-review.json",
+      "baseline-preservation-final.json",
+      "control-session-hardening-final.json",
+      "runtime-tools-peer-review.json",
+      "donna-job-worktree-account-followup.json",
+      "desktop-completion-vitest.json",
+      "research-final-validation.json"
+    ],
+    "note": "Sanitized aggregate facts from retained audit evidence and source-loader validation. Raw host paths, tokens, customer data and large logs are excluded."
+  },
+  "builds": {
+    "desktopMainAndRenderer": "passed",
+    "cloudProductionAfterRendererSync": "passed",
+    "websiteProduction": "passed",
+    "staticSite": "passed",
+    "staticClientFilesVerified": 417,
+    "researchGraphValidation": "passed",
+    "skillsSynced": 22,
+    "nativeLocal": "unavailable-toolchain",
+    "installedArtifacts": "not-run"
+  },
+  "sourceAttestationBoundary": "Tracked source files only. Ignored compiled JavaScript, native executables and already loaded process code require separate matching-build acceptance."
+}

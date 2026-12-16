@@ -18,12 +18,12 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import yaml
+from atech.release_assets import current_generation
 
 from atech.sim.meshes import BOARD_SLUG, MODULE_SLUG
 from atech.sim.geometry import compose, invert
@@ -50,15 +50,20 @@ BOARD_NOTES: dict[str, str] = {
 _STAND_IN = {1: "button", 2: "speaker"}
 
 
-def glb_dir() -> Path:
-    """The GLBs that ship in the package (the meshopt variant of the release)."""
+def bundled_glb_root() -> Path:
+    """Stable package location; refreshes never delete this legacy model set."""
     return Path(str(resources.files("atech.view") / "glb"))
 
 
-@lru_cache(maxsize=1)
-def bundled_release() -> dict[str, Any]:
-    """``glb/release.json``: which release tag the bundled GLBs come from."""
-    return json.loads((glb_dir() / "release.json").read_text(encoding="utf-8"))
+def glb_dir() -> Path:
+    """Use a fully verified immutable generation when one has been published."""
+    root = bundled_glb_root()
+    return current_generation(root, folder="glb_meshopt") or root
+
+
+def bundled_release(asset_root: Path | None = None) -> dict[str, Any]:
+    """Read metadata from the currently verified generation; never cache a stale tag."""
+    return json.loads(((asset_root or glb_dir()) / "release.json").read_text(encoding="utf-8"))
 
 
 #: Models the bundled release has that ``atech.sim.meshes.MODULE_SLUG`` does not map,
@@ -67,10 +72,10 @@ def bundled_release() -> dict[str, Any]:
 VIEW_ONLY_SLUG: dict[str, str] = {"scd40_air_quality": "co2-sensor"}
 
 
-def _slug(spec: SimSpec) -> str | None:
+def _slug(spec: SimSpec, asset_root: Path) -> str | None:
     table = BOARD_SLUG if spec.kind == "board" else {**MODULE_SLUG, **VIEW_ONLY_SLUG}
     slug = table.get(spec.id)
-    if slug and (glb_dir() / f"{slug}.glb").is_file():
+    if slug and (asset_root / f"{slug}.glb").is_file():
         return slug
     return None
 
@@ -83,8 +88,8 @@ def _boxes(spec: SimSpec) -> list[dict[str, Any]]:
     ]
 
 
-def _model(spec: SimSpec) -> dict[str, Any]:
-    slug = _slug(spec)
+def _model(spec: SimSpec, asset_root: Path) -> dict[str, Any]:
+    slug = _slug(spec, asset_root)
     if slug:
         return {"glb": f"glb/{slug}.glb", "source": f"Atech CAD ({slug}.glb)"}
     return {"boxes": _boxes(spec), "source": "approximate boxes (no CAD model in this release)"}
@@ -157,7 +162,7 @@ def _load_leniently(project_yaml: Path) -> tuple[Any, list[dict[str, Any]]]:
             if port_arg is None:
                 raise ValueError("no port or ports")
             project.add(entry["id"], ports=port_arg, instance=entry.get("instance"),
-                        swap_lines=bool(entry.get("swap_lines", False)))
+                        swap_lines=entry.get("swap_lines", False))
         except Exception as exc:
             ports = port_arg if isinstance(port_arg, list) else ([] if port_arg is None else [port_arg])
             refused.append({
@@ -169,7 +174,7 @@ def _load_leniently(project_yaml: Path) -> tuple[Any, list[dict[str, Any]]]:
     return project, refused
 
 
-def build_scene(project_dir: Path | str) -> dict[str, Any]:
+def build_scene(project_dir: Path | str, *, asset_root: Path | None = None) -> dict[str, Any]:
     """The scene for ``project_dir`` (or its ``project.yaml``).
 
     Never raises for a broken project: one that cannot be read at all comes back as
@@ -180,6 +185,10 @@ def build_scene(project_dir: Path | str) -> dict[str, Any]:
     p = Path(project_dir).expanduser().resolve()
     project_yaml = p / "project.yaml" if p.is_dir() else p
     try:
+        # One immutable generation per scene; a pointer change cannot mix models
+        # or the release label halfway through building a response.
+        selected_assets = asset_root or glb_dir()
+        release = bundled_release(selected_assets)
         project, refused = _load_leniently(project_yaml)
         specs = project.module_specs()
         board_spec = project.board_spec
@@ -204,14 +213,14 @@ def build_scene(project_dir: Path | str) -> dict[str, Any]:
                 {"id": p.port_id, "pos": list(p.frame.pos_m), "face": p.face, "reserved": p.port_id in board_spec.reserved}
                 for p in board.ports
             ],
-            **_model(board),
+            **_model(board, selected_assets),
         },
         "modules": [],
         "fixed": [],
         "unplaced": list(refused),
         "issues": [{"instance": r["instance"], "ports": r["ports"], "message": r["why"]} for r in refused],
         "cautions": [{"instance": inst, "module": mid, "text": text} for inst, mid, text in project.cautions()],
-        "release": bundled_release().get("tag"),
+        "release": release.get("tag"),
     }
 
     usb = USB_PORT.get(board.id)
@@ -224,7 +233,7 @@ def build_scene(project_dir: Path | str) -> dict[str, Any]:
             inv_pos, inv_quat = invert(usb_spec.connector.pos_m, usb_spec.connector.quat_wxyz)
             p, q = compose(frame.pos_m, frame.quat_wxyz, inv_pos, inv_quat)
             pos, quat = [round(v, 6) for v in p], [round(v, 6) for v in q]
-            scene["fixed"].append({"name": "USB-C", "ports": [usb], "pos": pos, "quat": quat, **_model(usb_spec)})
+            scene["fixed"].append({"name": "USB-C", "ports": [usb], "pos": pos, "quat": quat, **_model(usb_spec, selected_assets)})
 
     for pm in project.modules:
         catalog = specs.get(pm.module_id)
@@ -243,7 +252,7 @@ def build_scene(project_dir: Path | str) -> dict[str, Any]:
                 model = {"boxes": _generic_boxes(len(pm.ports)), "source": "no 3D model (this module has no sim.yaml)"}
             else:
                 pos, quat = _pose(board, list(pm.ports), spec)
-                model = _model(spec)
+                model = _model(spec, selected_assets)
         except (ValueError, KeyError) as exc:
             entry["why"] = str(exc)
             scene["unplaced"].append(entry)

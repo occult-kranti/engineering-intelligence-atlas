@@ -15,7 +15,9 @@ import { OfficeWorkerPool } from './officeWorker';
 import { ModelPoolService } from './modelPool';
 import { PersonalDashboardServer } from './personalDashboard';
 import { withGlobalBudget } from './globalBudget';
-import { CloudSyncService } from './cloudSync';
+import { CloudSyncService, cloudSnapshot, syncStateHash } from './cloudSync';
+import { ControlSessions } from './controlSessions';
+import { ControlServer } from './controlServer';
 import { existingUserDataPath } from './profileMigration';
 
 /**
@@ -204,6 +206,12 @@ async function main(): Promise<void> {
   });
   app.once('before-quit', () => { officeService.stopObserving(); officeWorker.stop(); void modelPool.close(); });
 
+  const controlSessions = new ControlSessions({ directory: path.join(userDataPath, 'control-sessions'), repoRoot: checkoutRoot });
+  const controlServer = new ControlServer({ sessions: controlSessions,
+    snapshot: async () => { const state = await officeService.officeSnapshot(); if (!state.ok || !state.snapshot) throw new Error('Office unavailable'); return { snapshot: cloudSnapshot(state.snapshot), stateHash: syncStateHash(state.snapshot) }; },
+    command: async envelope => { const result = await officeService.officeCommand({ action: 'apply_remote_command', ...envelope }); if (!result.ok || !result.snapshot) return {ok:false}; return {ok:true,stateHash:syncStateHash(result.snapshot),replayed:result.snapshot.lastAction?.replayed === true,jobId:result.snapshot.jobs.find(job=>job.idempotencyKey===envelope.id)?.id}; },
+  });
+  app.once('before-quit', () => { void controlServer.close(); });
   let browserHandlers = new Map<string, (...args: unknown[]) => unknown>();
   const personalDashboard = new PersonalDashboardServer({
     rendererRoot: path.join(__dirname, '../renderer'),
@@ -213,7 +221,12 @@ async function main(): Promise<void> {
       return handler(...args);
     },
   });
-  browserHandlers = registerIpc({ windowManager, jobManager, settings, vault, projectStore, projectRunner, companyService, officeService, officeWorker, modelPool, cloudSync, catalogPath, userDataPath,
+  browserHandlers = registerIpc({ windowManager, jobManager, settings, vault, projectStore, projectRunner, companyService, officeService, officeWorker, modelPool, cloudSync, catalogPath, userDataPath, controlSessions,
+    copyControlSessionConnection: async id => {
+      const tokenFile = controlSessions.tokenFileForOwner(id), origin = await controlServer.start();
+      clipboard.writeText(JSON.stringify({command:'node',args:[path.join(checkoutRoot, 'tools/daftar-runtime-mcp.mjs')],env:{DAFTAR_RUNTIME_URL:origin,DAFTAR_CONTROL_TOKEN_FILE:tokenFile,DAFTAR_CONTROL_MODE:'scoped'}},null,2));
+      return {ok:true};
+    },
     copyEditorPairing: async () => {
       try { clipboard.writeText(await personalDashboard.launchUrl()); return { ok: true, expiresAt: new Date(Date.now() + 5 * 60000).toISOString() }; }
       catch { return { ok: false, error: 'The editor pairing link could not be copied.' }; }

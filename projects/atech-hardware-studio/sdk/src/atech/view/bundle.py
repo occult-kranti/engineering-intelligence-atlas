@@ -1,71 +1,60 @@
-"""Refresh the GLBs that ship with ``atech view`` from an atech-module-renders release.
+"""Publish a verified viewer release without deleting the existing model set.
 
-    python -m atech.view.bundle v1.15        # a tag of atechdotdev/atech-module-renders
+    python -m atech.view.bundle v1.15 --sha256 <separately-trusted-archive-sha256>
 
-For SDK maintainers: it needs the GitHub CLI logged in with access to ``atechdotdev``
-(the release is private). It replaces ``src/atech/view/glb/`` with the release's
-``glb_meshopt/`` models and ``manifest.json`` and records the tag and the zip's sha256
-in ``release.json``. Then run ``pytest tests/test_view.py``: it checks every model the
-viewer uses against its ``sim.yaml`` size, which is what makes the placement right.
+ATECH_RELEASE_SHA256 is an alternative to --sha256. An archive-generated digest
+or mutable tag alone is insufficient. gh downloads the private release only
+when this maintainer command is explicitly invoked. Verified immutable
+.releases/ generations retain their pinned archive; CURRENT.json changes in
+one atomic replacement. Existing files and old generations are preserved.
 """
-
 from __future__ import annotations
 
-import hashlib
-import json
-import re
+import argparse
 import shutil
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import Any, Callable
 
+from atech.release_assets import ReleaseAssetError, publish_release, trusted_pin
 from atech.sim.meshes import RELEASE_ASSET
-from atech.view.scene import glb_dir
+from atech.view.scene import bundled_glb_root
 
 REPO = "atechdotdev/atech-module-renders"
 FOLDER = "glb_meshopt"
-_NAME = re.compile(r"^[a-z0-9-]+\.glb$")
 
 
-def refresh(tag: str, target: Path | None = None) -> Path:
-    target = target or glb_dir()
+def refresh(tag: str, target: Path | None = None, *, expected_sha256: str | None = None,
+            run: Callable[..., Any] = subprocess.run) -> Path:
+    pin = trusted_pin(tag, expected_sha256)
+    root = target if target is not None else bundled_glb_root()
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["gh", "release", "download", tag, "--repo", REPO, "-p", RELEASE_ASSET, "-D", tmp],
-                       check=True)
-        archive = Path(tmp) / RELEASE_ASSET
-        sha = hashlib.sha256(archive.read_bytes()).hexdigest()
-        with zipfile.ZipFile(archive) as z:
-            models = {}
-            manifest = None
-            for info in z.infolist():
-                parts = Path(info.filename).parts
-                if len(parts) >= 2 and parts[-2] == FOLDER and _NAME.match(parts[-1]):
-                    models[parts[-1]] = z.read(info)
-                elif parts and parts[-1] == "manifest.json":
-                    manifest = z.read(info)
-        if not models or manifest is None:
-            raise SystemExit(f"{RELEASE_ASSET} of {tag} has no {FOLDER}/*.glb or no manifest.json")
-    for old in target.glob("*.glb"):
-        old.unlink()
-    for name, data in sorted(models.items()):
-        (target / name).write_bytes(data)
-    (target / "manifest.json").write_bytes(manifest)
-    (target / "release.json").write_text(json.dumps(
-        {"repo": REPO, "tag": tag, "asset": RELEASE_ASSET, "folder": FOLDER, "zip_sha256": sha}, indent=2) + "\n")
-    return target
+        try:
+            run(["gh", "release", "download", tag, "--repo", REPO, "-p", RELEASE_ASSET, "-D", tmp],
+                check=True, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ReleaseAssetError("Release download failed or timed out; existing models were preserved.") from error
+        result = publish_release(Path(tmp) / RELEASE_ASSET, root, tag=tag, expected_sha256=pin, folder=FOLDER)
+    return result
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print(__doc__, file=sys.stderr)
-        return 2
-    if shutil.which("gh") is None:
-        print("error: the GitHub CLI (gh) is needed", file=sys.stderr)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tag")
+    parser.add_argument("--sha256", dest="expected_sha256")
+    args = parser.parse_args(argv)
+    try:
+        trusted_pin(args.tag, args.expected_sha256)
+        if shutil.which("gh") is None:
+            raise ReleaseAssetError("The GitHub CLI (gh) is needed for this explicit release download.")
+        out = refresh(args.tag, expected_sha256=args.expected_sha256)
+    except (ReleaseAssetError, OSError, ValueError, zipfile.BadZipFile) as error:
+        print(f"error: {error}", file=sys.stderr)
         return 1
-    out = refresh(argv[0])
-    print(f"{len(list(out.glob('*.glb')))} models from {REPO} {argv[0]} in {out}")
+    print(f"{len(list(out.glob('*.glb')))} verified models from {REPO} {args.tag} in {out}")
     return 0
 
 

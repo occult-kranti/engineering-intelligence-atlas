@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { Readable, Transform } from 'node:stream';
+import { Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { CatalogModel } from '../shared/contract';
-import { isSafeRepoFilePath, resolveContainedPath } from './paths';
+import { isSafeRepoFilePath, openRegularFile, resolveContainedPath, safeDirectory, sameFile } from './paths';
 
 /**
  * Hugging Face downloads over fixed official URLs.
@@ -50,6 +50,26 @@ export function isAllowedDownloadHost(hostname: string): boolean {
   return ALLOWED_REDIRECT_HOSTS.has(hostname.toLowerCase());
 }
 
+function validateDownloadUrl(raw: string): string {
+  const url = new URL(raw);
+  if (url.protocol !== 'https:') throw new DownloadError('Refusing non-HTTPS download URL.');
+  if (!isAllowedDownloadHost(url.hostname)) throw new DownloadError('Refusing download to non-allow-listed host.');
+  if (url.username || url.password || (url.port && url.port !== '443')) throw new DownloadError('Download URL contains credentials or a nonstandard port.');
+  return url.toString();
+}
+
+async function discardBody(body: unknown): Promise<void> {
+  try {
+    const value = body as { cancel?: () => Promise<void>; destroy?: () => void } | null;
+    if (typeof value?.cancel === 'function') await value.cancel();
+    else if (typeof value?.destroy === 'function') value.destroy();
+  } catch { /* Cancellation must not obscure the original refusal. */ }
+}
+
+function checkCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DownloadCancelledError();
+}
+
 /** Minimal structural type so tests can inject a fake fetch. */
 export interface FetchResponseLike {
   status: number;
@@ -86,20 +106,17 @@ export async function fetchFollowingRedirects(
   init: { headers?: Record<string, string>; signal?: AbortSignal } = {},
   maxRedirects = 5,
 ): Promise<FetchResponseLike> {
-  let current = url;
+  if (!Number.isInteger(maxRedirects) || maxRedirects < 0 || maxRedirects > 10) throw new DownloadError('Invalid redirect limit.');
+  let current = validateDownloadUrl(url);
   for (let hop = 0; hop <= maxRedirects; hop++) {
+    checkCancelled(init.signal);
     const res = await fetchFn(current, { ...init, redirect: 'manual' });
+    if (init.signal?.aborted) { await discardBody(res.body); throw new DownloadCancelledError(); }
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get('location');
+      await discardBody(res.body);
       if (!location) throw new DownloadError(`Redirect without Location header (HTTP ${res.status})`);
-      const next = new URL(location, current);
-      if (next.protocol !== 'https:') {
-        throw new DownloadError(`Refusing non-HTTPS redirect to ${next.origin}`);
-      }
-      if (!isAllowedDownloadHost(next.hostname)) {
-        throw new DownloadError(`Refusing redirect to non-allow-listed host ${next.hostname}`);
-      }
-      current = next.toString();
+      current = validateDownloadUrl(new URL(location, current).toString());
       continue;
     }
     return res;
@@ -111,8 +128,10 @@ export interface DownloadFileOptions {
   fetchFn: FetchLike;
   url: string;
   destPath: string;
+  /** Trusted application root. Its children may not be links/junctions. */
+  allowedRoot?: string;
   signal?: AbortSignal;
-  /** Expected byte size from the reviewed catalog; verified after download. */
+  /** Reviewed size is required at runtime and enforced while streaming. */
   expectedSizeBytes?: number;
   /** HF-published LFS SHA-256; verified when present (null = not published). */
   expectedSha256?: string | null;
@@ -140,118 +159,188 @@ async function bodyToNodeStream(body: unknown): Promise<NodeJS.ReadableStream> {
   throw new DownloadError('Unsupported response body type');
 }
 
-async function hashFile(filePath: string, hash: crypto.Hash): Promise<void> {
-  for await (const chunk of fs.createReadStream(filePath)) {
-    hash.update(chunk as Buffer);
+async function hashDescriptor(fd: number, signal?: AbortSignal): Promise<string> {
+  const before = fs.fstatSync(fd);
+  const hash = crypto.createHash('sha256');
+  const buffer = Buffer.allocUnsafe(64 * 1024);
+  for (let offset = 0; offset < before.size;) {
+    checkCancelled(signal);
+    const count = await new Promise<number>((resolve, reject) => fs.read(fd, buffer, 0, Math.min(buffer.length, before.size - offset), offset, (error, bytes) => error ? reject(error) : resolve(bytes)));
+    if (!count) throw new DownloadError('File shortened while verifying its contents.');
+    hash.update(buffer.subarray(0, count));
+    offset += count;
   }
+  checkCancelled(signal);
+  const after = fs.fstatSync(fd);
+  if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs) throw new DownloadError('File changed while verifying its contents.');
+  return hash.digest('hex');
 }
 
+/** The enclosing operation owns fd, including when pipeline destroys streams. */
+function descriptorWriter(fd: number, start: number): Writable {
+  let position = start;
+  let pending = false;
+  let afterWrite: (() => void) | undefined;
+  return new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      pending = true;
+      const done = (error?: Error | null) => { pending = false; callback(error); afterWrite?.(); };
+      const write = (offset: number) => {
+        if (offset === chunk.length) { done(); return; }
+        fs.write(fd, chunk, offset, chunk.length - offset, position, (error, bytes) => {
+          if (error || bytes === 0) { done(error ?? new Error('Download write made no progress.')); return; }
+          position += bytes;
+          write(offset + bytes);
+        });
+      };
+      write(0);
+    },
+    destroy(error, callback) {
+      // Wait for a pending kernel write before the owner closes its descriptor.
+      if (pending) afterWrite = () => callback(error);
+      else callback(error);
+    },
+  });
+}
+
+const activeDownloads = new Set<string>();
+
 /**
- * Download one file with resume support. A `<dest>.part` file holds partial
- * content; an existing .part is resumed with a Range request. On completion
- * the size (always) and SHA-256 (when published) are verified, then the
- * .part file is atomically renamed to the final path.
+ * Resume only a regular singly linked partial, under an exclusive destination
+ * lock. Every response is bounded by the reviewed size, every range is checked,
+ * and the bytes on disk are hashed before exclusive publication. A stale lock
+ * after a process crash blocks reuse until explicitly recovered while idle.
  */
 export async function downloadFile(options: DownloadFileOptions): Promise<DownloadFileResult> {
-  const { fetchFn, url, destPath, signal, onProgress } = options;
+  const { fetchFn, signal, onProgress } = options;
+  checkCancelled(signal);
+  const expected = options.expectedSizeBytes;
+  if (!Number.isSafeInteger(expected) || expected === undefined || expected < 0) throw new DownloadError('A nonnegative reviewed file size is required.');
+  if (options.expectedSha256 != null && !/^[a-f0-9]{64}$/.test(options.expectedSha256)) throw new DownloadError('Invalid reviewed SHA-256.');
+  const url = validateDownloadUrl(options.url);
+  const root = path.resolve(options.allowedRoot ?? path.dirname(options.destPath));
+  const relative = path.relative(root, path.resolve(options.destPath));
+  resolveContainedPath(root, relative);
+  const directory = safeDirectory(root, path.dirname(relative), true);
+  const destPath = path.join(directory.path, path.basename(options.destPath));
   const partPath = `${destPath}.part`;
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  const lockPath = `${destPath}.download.lock`;
+  if (activeDownloads.has(destPath)) throw new DownloadError('A download for this destination is already running.');
+  activeDownloads.add(destPath);
+  let lockFd: number | undefined;
+  let lockIdentity: fs.Stats | undefined;
+  let fd: number | undefined;
+  let response: FetchResponseLike | undefined;
+  const assertFile = (file: string, descriptor: number): fs.Stats => {
+    directory.assertUnchanged();
+    const opened = fs.fstatSync(descriptor);
+    const named = fs.lstatSync(file);
+    if (!named.isFile() || named.isSymbolicLink() || opened.nlink !== 1 || !sameFile(named, opened)) throw new DownloadError('Download file changed during the operation.');
+    return opened;
+  };
+  try {
+    directory.assertUnchanged();
+    try { lockFd = openRegularFile(lockPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL); }
+    catch { throw new DownloadError('Destination is locked. Another download may be active; recover stale locks only while downloads are stopped.'); }
+    lockIdentity = fs.fstatSync(lockFd);
+    fs.writeFileSync(lockFd, `${process.pid}\n`, 'utf8');
+    directory.assertUnchanged();
 
-  // A finished file is never re-downloaded.
-  if (fs.existsSync(destPath)) {
-    const existing = fs.statSync(destPath).size;
-    if (options.expectedSizeBytes !== undefined && existing === options.expectedSizeBytes) {
-      const hash = crypto.createHash('sha256');
-      await hashFile(destPath, hash);
-      const digest = hash.digest('hex');
-      if (options.expectedSha256 && digest !== options.expectedSha256) {
-        fs.rmSync(destPath);
-        throw new DownloadError(`SHA-256 mismatch on existing file ${path.basename(destPath)}; removed.`);
-      }
-      onProgress?.(existing, existing);
-      return { bytes: existing, sha256: digest, hashVerified: options.expectedSha256 != null };
-    }
-    fs.rmSync(destPath); // stale/incomplete final file: restart cleanly
-  }
-
-  let resumed = 0;
-  if (fs.existsSync(partPath)) {
-    resumed = fs.statSync(partPath).size;
-    // A .part that already exceeds the expected size is corrupt: restart.
-    if (options.expectedSizeBytes !== undefined && resumed > options.expectedSizeBytes) {
-      fs.rmSync(partPath);
-      resumed = 0;
-    }
-  }
-
-  const headers: Record<string, string> = {};
-  if (resumed > 0) headers.Range = `bytes=${resumed}-`;
-
-  const res = await fetchFollowingRedirects(fetchFn, url, { headers, signal });
-  if (res.status === 416 && resumed > 0) {
-    // Range not satisfiable: the .part is at least complete; finalize below.
-  } else if (!res.ok && res.status !== 206) {
-    throw new DownloadError(`Download failed (HTTP ${res.status}) for ${url}`);
-  }
-
-  const hash = crypto.createHash('sha256');
-  let written = resumed;
-  if (res.status !== 416) {
-    // If the server ignored our Range request, restart from scratch.
-    let append = resumed > 0 && res.status === 206;
-    if (resumed > 0 && res.status === 200) {
-      resumed = 0;
-      written = 0;
-      append = false;
-    }
-    if (append) {
-      // Seed the hash with the previously downloaded prefix.
-      await hashFile(partPath, hash);
-    }
-
-    const contentLength = Number(res.headers.get('content-length') ?? '');
-    const bytesTotal =
-      Number.isFinite(contentLength) && contentLength > 0 ? contentLength + resumed : null;
-
-    const reader = await bodyToNodeStream(res.body);
-    const counter = new Transform({
-      transform(chunk: Buffer, _enc, cb) {
-        if (signal?.aborted) {
-          cb(new DownloadCancelledError());
-          return;
+    let existing: number | undefined;
+    try { existing = openRegularFile(destPath); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    if (existing !== undefined) {
+      try {
+        const stat = assertFile(destPath, existing);
+        if (stat.size === expected) {
+          const digest = await hashDescriptor(existing, signal);
+          assertFile(destPath, existing);
+          if (options.expectedSha256 && digest !== options.expectedSha256) throw new DownloadError('SHA-256 mismatch on existing file; existing bytes preserved.');
+          onProgress?.(stat.size, stat.size);
+          checkCancelled(signal);
+          return { bytes: stat.size, sha256: digest, hashVerified: options.expectedSha256 != null };
         }
-        written += chunk.length;
-        hash.update(chunk);
-        onProgress?.(written, bytesTotal);
-        cb(null, chunk);
-      },
-    });
-
-    try {
-      await pipeline(reader, counter, fs.createWriteStream(partPath, { flags: append ? 'a' : 'w' }));
-    } catch (err) {
-      if (signal?.aborted || err instanceof DownloadCancelledError) {
-        throw new DownloadCancelledError();
-      }
-      throw err;
+        throw new DownloadError('Existing final file has the wrong size; existing bytes preserved.');
+      } finally { fs.closeSync(existing); }
     }
-  } else {
-    await hashFile(partPath, hash);
-  }
 
-  // Verify before finalizing.
-  if (options.expectedSizeBytes !== undefined && written !== options.expectedSizeBytes) {
-    throw new DownloadError(
-      `Size mismatch for ${path.basename(destPath)}: got ${written}, expected ${options.expectedSizeBytes}. Partial file kept as .part.`,
-    );
+    try { fd = openRegularFile(partPath, fs.constants.O_RDWR); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      fd = openRegularFile(partPath, fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_EXCL);
+    }
+    let resumed = assertFile(partPath, fd).size;
+    if (resumed > expected) throw new DownloadError('Partial file exceeds reviewed size; refusing to reuse it.');
+    const headers: Record<string, string> = { 'Accept-Encoding': 'identity' };
+    if (resumed > 0) headers.Range = `bytes=${resumed}-`;
+    response = await fetchFollowingRedirects(fetchFn, url, { headers, signal });
+    assertFile(partPath, fd);
+    checkCancelled(signal);
+    let written = resumed;
+    const encoding = response.headers.get('content-encoding');
+    if (encoding && encoding.toLowerCase() !== 'identity') throw new DownloadError('Encoded response cannot be reconciled with a byte range.');
+    if (response.status === 416) {
+      if (resumed !== expected || response.headers.get('content-range') !== `bytes */${expected}`) throw new DownloadError('Unsatisfied range does not prove a complete partial file.');
+    } else {
+      if (response.status !== 200 && response.status !== 206) throw new DownloadError(`Download failed (HTTP ${response.status}).`);
+      if (response.status === 206) {
+        const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') ?? '');
+        if (!range || Number(range[1]) !== resumed || Number(range[2]) !== expected - 1 || Number(range[3]) !== expected) throw new DownloadError('Invalid Content-Range for the reviewed file.');
+      } else {
+        resumed = 0;
+        written = 0;
+        fs.ftruncateSync(fd, 0);
+      }
+      const length = response.headers.get('content-length');
+      if (length !== null && (!/^\d+$/.test(length) || Number(length) !== expected - resumed)) throw new DownloadError('Content-Length does not match the reviewed file size.');
+      const reader = await bodyToNodeStream(response.body);
+      const counter = new Transform({
+        transform(chunk: Buffer, _encoding, callback) {
+          try {
+            checkCancelled(signal);
+            if (chunk.length > expected - written) throw new DownloadError('Download exceeds the reviewed file size.');
+            written += chunk.length;
+            onProgress?.(written, expected);
+            checkCancelled(signal);
+            callback(null, chunk);
+          } catch (error) { callback(error as Error); }
+        },
+      });
+      try {
+        await pipeline(reader, counter, descriptorWriter(fd, resumed), { signal });
+      } catch (error) {
+        if (signal?.aborted || error instanceof DownloadCancelledError) throw new DownloadCancelledError();
+        throw error;
+      }
+    }
+    checkCancelled(signal);
+    const actual = assertFile(partPath, fd).size;
+    if (written !== expected || actual !== expected) throw new DownloadError(`Size mismatch: got ${actual}, expected ${expected}. Partial file kept as .part.`);
+    const digest = await hashDescriptor(fd, signal);
+    assertFile(partPath, fd);
+    if (options.expectedSha256 && digest !== options.expectedSha256) {
+      fs.unlinkSync(partPath);
+      throw new DownloadError('SHA-256 mismatch; downloaded data discarded.');
+    }
+    fs.fsyncSync(fd);
+    checkCancelled(signal);
+    assertFile(partPath, fd);
+    // link() publishes atomically without overwriting an unexpected final path.
+    fs.linkSync(partPath, destPath);
+    const published = fs.lstatSync(destPath);
+    if (!published.isFile() || published.isSymbolicLink() || !sameFile(published, fs.fstatSync(fd))) throw new DownloadError('Published file identity changed.');
+    directory.assertUnchanged();
+    fs.unlinkSync(partPath);
+    return { bytes: actual, sha256: digest, hashVerified: options.expectedSha256 != null };
+  } finally {
+    if (response) await discardBody(response.body);
+    if (fd !== undefined) fs.closeSync(fd);
+    if (lockFd !== undefined) fs.closeSync(lockFd);
+    if (lockIdentity) {
+      try { directory.assertUnchanged(); if (sameFile(fs.lstatSync(lockPath), lockIdentity)) fs.unlinkSync(lockPath); } catch { /* Never unlink an unrecognized lock. */ }
+    }
+    activeDownloads.delete(destPath);
   }
-  const digest = hash.digest('hex');
-  if (options.expectedSha256 && digest !== options.expectedSha256) {
-    fs.rmSync(partPath, { force: true });
-    throw new DownloadError(`SHA-256 mismatch for ${path.basename(destPath)}; downloaded data discarded.`);
-  }
-  fs.renameSync(partPath, destPath);
-  return { bytes: written, sha256: digest, hashVerified: options.expectedSha256 != null };
 }
 
 export interface DownloadModelOptions {
@@ -292,6 +381,7 @@ export async function downloadModelFiles(options: DownloadModelOptions): Promise
       fetchFn,
       url,
       destPath: dest,
+      allowedRoot: modelsRoot,
       signal,
       expectedSizeBytes: file.sizeBytes,
       expectedSha256: file.sha256,
@@ -306,6 +396,8 @@ export async function downloadModelFiles(options: DownloadModelOptions): Promise
     completedBytes += result.bytes;
     results.push({ path: file.path, bytes: result.bytes, hashVerified: result.hashVerified });
   }
+  checkCancelled(signal);
   onProgress?.(1, 'complete');
+  checkCancelled(signal);
   return { dir: modelDir, bytes: completedBytes, files: results };
 }

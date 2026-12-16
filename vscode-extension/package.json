@@ -67,6 +67,10 @@
         "title": "Daftar: Refresh Workspace"
       },
       {
+        "command": "atlas.selectCompany",
+        "title": "Daftar: Find Company"
+      },
+      {
         "command": "atlas.openWebsite",
         "title": "Daftar: Open Connected Website"
       },
@@ -127,5 +131,8 @@
   "devDependencies": {
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.13": "11.0.13"
   }
 }

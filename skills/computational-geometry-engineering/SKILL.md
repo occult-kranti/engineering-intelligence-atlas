@@ -19,13 +19,13 @@ Make units, topology, tolerances, numerical precision, and correctness evidence 
 
 ## Mesh audit utility
 
-For a non-executing triangulated-asset precheck, run:
+For an identity-only precheck that runs no asset parser, use a new output path:
 
 ```bash
-python3 scripts/mesh_audit.py --input model.stl --units mm --tolerance 0.01 --output audit.json
+python3 scripts/mesh_audit.py --input model.stl --units mm --tolerance 0.01 --metadata-only --output audit-metadata.json
 ```
 
-The utility reports basic geometry/topology signals and explicitly does **not** certify printability, structural integrity, dimensional accuracy, or manufacturing readiness. Read the script’s dependency/error messages and [validation_contract.md](references/validation_contract.md).
+Geometry signals require a separately reviewed, exactly pinned trimesh environment and Linux bubblewrap isolation. Omit `--metadata-only` and supply `--expected-trimesh-version` with that reviewed version. Only STL and PLY are parsed; the worker has no host network and has bounded input, memory, CPU, wall time, geometry counts and output. If isolation or the exact dependency is unavailable, parsing fails without a success report or a host-parser fallback. Neither mode changes the source or replaces an existing report. Read [validation_contract.md](references/validation_contract.md) for the limits and what the signals do not prove.
 
 ## Hard boundaries
 

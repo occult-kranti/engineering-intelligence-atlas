@@ -36,6 +36,16 @@ function atomicJson(file,value) {
 function assertScope(scope,grant) {
   if(!SCOPE.test(scope)||!grant.allowedScopes.includes(scope))throw new Error('Scope is not authorized by caller');
 }
+function withCache(packet,cache,asOf=packet.asOf) {
+  // The caller's byte limit covers cache telemetry as well as retrieved data.
+  // Fit a copy, preserving the authoritative cached result for other requests.
+  const result={...packet,asOf,results:[...packet.results],cache};
+  const size=()=>Buffer.byteLength(JSON.stringify(result));
+  while(size()>result.byteLimit&&result.results.length){result.results.pop();result.omittedCount++;result.status=result.results.length?'ready':'bounded-empty';}
+  while(size()>result.byteLimit&&result.query.length)result.query=Array.from(result.query).slice(0,Math.floor(Array.from(result.query).length/2)).join('');
+  if(size()>result.byteLimit)throw new Error('Final cache metadata exceeds packet budget');
+  return result;
+}
 export function readGraph(file) {const value=readJson(file);validateGraph(value);return value;}
 
 export class MemoryStore {
@@ -73,9 +83,12 @@ export class MemoryStore {
       identities.push([scope,pointer.sha256]);
       // Namespace source references across scope snapshots. Same local source ID
       // in two companies must never substitute one company's citation for another.
-      graphs.push({nodes:graph.nodes.map(n=>({...n,source_ids:n.source_ids.map(id=>scope+'::'+id)})),
-        edges:graph.edges.map(e=>({...e,source_ids:(e.source_ids??[]).map(id=>scope+'::'+id)})),
-        sources:graph.sources.map(s=>({...s,id:scope+'::'+s.id}))});
+      // Hash every local identifier so accepted IDs remain bounded after
+      // namespacing, with no ambiguous short-ID/hash fallback.
+      const sourceIds=new Map(graph.sources.map(s=>[s.id,scope+'::'+digest(s.id)]));
+      graphs.push({nodes:graph.nodes.map(n=>({...n,source_ids:n.source_ids.map(id=>sourceIds.get(id))})),
+        edges:graph.edges.map(e=>({...e,source_ids:(e.source_ids??[]).map(id=>sourceIds.get(id))})),
+        sources:graph.sources.map(s=>({...s,id:sourceIds.get(s.id)}))});
     }
     const graph={schemaVersion:1,revision:digest(canonical(identities)),nodes:graphs.flatMap(g=>g.nodes),edges:graphs.flatMap(g=>g.edges),sources:graphs.flatMap(g=>g.sources)};
     validateGraph(graph);return graph;
@@ -99,7 +112,7 @@ export class MemoryStore {
             &&r.domain===n.domain&&r.type===n.type&&r.status===(n.status??'not-specified')&&Number.isFinite(r.score)
             &&Array.isArray(r.sources)&&r.sources.every(s=>n.source_ids.includes(s.id)&&sources.get(s.id)?.url===s.url&&sources.get(s.id)?.title.slice(0,220)===s.title)
             &&Array.isArray(r.connections)&&r.connections.every(e=>nodes.has(r.scope+'/'+e.id));});
-        if(safe&&hit.packetSha256===digest(canonical(p))&&hit.key===key&&Number.isFinite(hit.createdAt)&&hit.createdAt<=now&&now-hit.createdAt<ttlMs){return{...p,asOf,cache:{hit:true,key,kind:'local-result-cache',ageMs:now-hit.createdAt}};}
+        if(safe&&hit.packetSha256===digest(canonical(p))&&hit.key===key&&Number.isFinite(hit.createdAt)&&hit.createdAt<=now&&now-hit.createdAt<ttlMs){return withCache(p,{hit:true,key,kind:'local-result-cache',ageMs:now-hit.createdAt},asOf);}
       }catch{/* A corrupt cache is disposable; immutable snapshots remain authoritative. */}
     }
     const packet=queryGraph(graph,effective,this.grant);
@@ -107,7 +120,7 @@ export class MemoryStore {
     // Bound persisted derived cache. This is FIFO by last write; it is not LRU.
     const entries=fs.readdirSync(cache).filter(n=>/^[a-f0-9]{64}\.json$/.test(n)).map(n=>({n,mtime:fs.lstatSync(path.join(cache,n)).mtimeMs})).sort((a,b)=>a.mtime-b.mtime||a.n.localeCompare(b.n));
     for(const old of entries.slice(0,Math.max(0,entries.length-128)))fs.unlinkSync(path.join(cache,old.n));
-    return{...packet,cache:{hit:false,key,kind:'local-result-cache',ageMs:0}};
+    return withCache(packet,{hit:false,key,kind:'local-result-cache',ageMs:0});
   }
 }
 

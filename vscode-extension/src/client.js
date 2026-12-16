@@ -3,6 +3,25 @@ const crypto = require('node:crypto');
 const {validateCreativeRequest,creativeSnapshot,creativeJob} = require('./creative');
 const MAX_RESPONSE = 8 * 1024 * 1024 + 65536;
 const MAX_MESSAGE = 12000;
+function cancelBody(response) {
+  try { Promise.resolve(response.body?.cancel()).catch(() => {}); } catch { /* A failed body must not keep a rejected request pending. */ }
+}
+function requestSignal(controller, external, timeoutMs) {
+  return AbortSignal.any([controller.signal, ...(external ? [external] : []), AbortSignal.timeout(timeoutMs)]);
+}
+function parsePrivateJson(raw, credentials) {
+  const secrets = credentials.filter(value => typeof value === 'string' && value);
+  const redact = value => { for (const secret of secrets) if (value.includes(secret)) value=value.split(secret).join('[credential omitted]'); return value; };
+  // Decode JSON escapes before redaction; both keys and values can echo a credential.
+  return JSON.parse(raw, (_key, value) => {
+    if (typeof value === 'string') return redact(value);
+    if (value && typeof value === 'object' && !Array.isArray(value)) for (const key of Object.keys(value)) {
+      const clean=redact(key);
+      if (clean!==key) { Object.defineProperty(value,clean,{value:value[key],enumerable:true,writable:true,configurable:true}); delete value[key]; }
+    }
+    return value;
+  });
+}
 function origin(raw, localOnly = false) {
   if (typeof raw !== 'string' || raw.length > 2048) throw new Error('Enter a valid workspace URL.');
   const url = new URL(raw);
@@ -35,10 +54,12 @@ function validateConnection(value) {
   return {kind:'cloud',url,...parsed};
 }
 class AtlasClient {
-  constructor(connection, fetcher = fetch) { this.connection = validateConnection(connection); this.fetcher = fetcher; this.revision=null;this.stateHash=null; }
+  constructor(connection, fetcher = fetch, {signal} = {}) { this.connection = validateConnection(connection); this.fetcher = fetcher; this.revision=null;this.stateHash=null;this.controller=new AbortController();this.externalSignal=signal; }
+  dispose() { this.controller.abort(); }
   async request(route, method = 'GET', body) {
     const c = this.connection;
     if (!c) throw new Error('Connect this editor to your desktop or signed-in website first.');
+    if (this.controller.signal.aborted || this.externalSignal?.aborted) throw new Error('This editor request was cancelled locally. Remote work may already be saved; inspect its receipt before retrying.');
     const headers = { Accept: 'application/json' };
     if (c.kind === 'desktop') { headers.Origin = c.url; headers.Cookie = c.cookie; }
     else { headers.Authorization = `Bearer ${c.kind==='runtime'?c.controlToken:c.deviceToken}`; if (c.siteAccessToken) headers['OAI-Sites-Authorization'] = `Bearer ${c.siteAccessToken}`; }
@@ -48,23 +69,23 @@ class AtlasClient {
     // durable accounting write; an ambiguous result is still never retried.
     const timeoutMs = c.kind === 'cloud' && route === '/api/chat' && method === 'POST' ? 210000 : 45000;
     let response;
-    try { response = await this.fetcher(c.url + route, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), redirect: 'error', signal: AbortSignal.timeout(timeoutMs) }); }
+    try { response = await this.fetcher(c.url + route, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), redirect: 'error', signal: requestSignal(this.controller,this.externalSignal,timeoutMs) }); }
     catch { throw new Error('Workspace unavailable. Check the connected desktop, website or runtime. The action may already be saved; refresh before retrying.'); }
-    if (response.status === 401 || response.status===403&&c.kind!=='runtime') throw new Error('This editor connection expired or was revoked. Pair it again.');
-    if (response.status === 409) throw new Error('The request conflicts with newer workspace state. Refresh before retrying.');
-    if (!response.headers.get('content-type')?.includes('application/json')) throw new Error(c.kind==='runtime'?'Runtime did not return JSON. Verify its configured origin.':'The site returned its sign-in page. Use the complete device pairing JSON.');
+    if (response.status === 401 || response.status===403&&c.kind!=='runtime') { cancelBody(response); throw new Error('This editor connection expired or was revoked. Pair it again.'); }
+    if (response.status === 409) { cancelBody(response); throw new Error('The request conflicts with newer workspace state. Refresh before retrying.'); }
+    if (!response.headers.get('content-type')?.includes('application/json')) { cancelBody(response); throw new Error(c.kind==='runtime'?'Runtime did not return JSON. Verify its configured origin.':'The site returned its sign-in page. Use the complete device pairing JSON.'); }
     const declared=Number(response.headers.get('content-length'));
-    if(Number.isFinite(declared)&&declared>MAX_RESPONSE){try{await response.body?.cancel();}catch{}throw new Error('Workspace response exceeds its limit.');}
+    if(Number.isFinite(declared)&&declared>MAX_RESPONSE){cancelBody(response);throw new Error('Workspace response exceeds its limit.');}
     const reader = response.body?.getReader();
     if (!reader) throw new Error('Workspace response was empty.');
     const chunks = []; let size = 0;
     try {
-      for (;;) { const {done,value}=await reader.read(); if(done)break; size+=value.length; if(size>MAX_RESPONSE){try{await reader.cancel();}catch{}throw new Error('Workspace response exceeds its limit.');} chunks.push(value); }
+      for (;;) { const {done,value}=await reader.read(); if(done)break; size+=value.length; if(size>MAX_RESPONSE){try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}throw new Error('Workspace response exceeds its limit.');} chunks.push(value); }
     } catch(error) {
       if(error?.message==='Workspace response exceeds its limit.')throw error;
       throw new Error('Workspace response was interrupted. The action may already be saved; refresh before retrying.');
     } finally { reader.releaseLock(); }
-    let data;try{let raw=Buffer.concat(chunks).toString('utf8');for(const secret of [c.controlToken,c.deviceToken,c.siteAccessToken,c.cookie])if(secret)raw=raw.split(secret).join('[credential omitted]');data=JSON.parse(raw);}catch{throw new Error('Workspace returned invalid data.');}
+    let data;try{data=parsePrivateJson(Buffer.concat(chunks).toString('utf8'),[c.controlToken,c.deviceToken,c.siteAccessToken,c.cookie]);}catch{throw new Error('Workspace returned invalid data.');}
     if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Workspace returned invalid data.');
     if(!response.ok)throw new Error(typeof data.error==='string'?data.error.slice(0,500):`Workspace request failed (${response.status}). Refresh before retrying a paid request.`);
     if(data.ok===false || data.error && !data.snapshot)throw new Error(String(data.error || 'Workspace operation rejected.').slice(0,500));
@@ -140,35 +161,42 @@ class AtlasClient {
       return {ok:true,...(operation==='run'?{accepted:true}:{}),replayed:result.replayed===true,job};
     }catch(error){throw new Error(`${String(error.message).slice(0,300)}${read?'':` No retry was sent. Retain creative request id ${input.id}; inspect creative tasks before submitting another.`}`);}
   }
-  static async connectDesktop(raw, fetcher = fetch) {
+  static async connectDesktop(raw, fetcher = fetch, {signal} = {}) {
     const url = new URL(raw); const base = origin(raw,true);
     const token = new URLSearchParams(url.hash.slice(1)).get('session');
     if(!token || !/^[a-f0-9]{64}$/.test(token))throw new Error('Use the fresh link copied by Pair VS Code in desktop Settings.');
     let response;
-    try { response=await fetcher(base+'/api/session',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({token}),redirect:'error',signal:AbortSignal.timeout(15000)}); }
+    try { response=await fetcher(base+'/api/session',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({token}),redirect:'error',signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(15000)])}); }
     catch { throw new Error('The desktop is unreachable. Keep it open on this computer and copy a new pairing link.'); }
-    if(!response.ok)throw new Error('The pairing link expired or was used. Copy a new link from desktop Settings.');
-    const cookie=response.headers.get('set-cookie')?.match(/(?:^|,\s*)atlas_session=([a-f0-9]{64})/)?.[1];
-    if(!cookie)throw new Error('The desktop did not issue a valid editor session.');
-    return {kind:'desktop',url:base,cookie:`atlas_session=${cookie}`};
+    try {
+      if(!response.ok)throw new Error('The pairing link expired or was used. Copy a new link from desktop Settings.');
+      const cookie=response.headers.get('set-cookie')?.match(/(?:^|,\s*)atlas_session=([a-f0-9]{64})/)?.[1];
+      if(!cookie)throw new Error('The desktop did not issue a valid editor session.');
+      return {kind:'desktop',url:base,cookie:`atlas_session=${cookie}`};
+    } finally { cancelBody(response); }
   }
-  static async connectCloud(base, raw, fetcher = fetch) {
+  static async connectCloud(base, raw, fetcher = fetch, options = {}) {
     const url=origin(base); const parsed=pairing(raw);
     if(parsed.baseUrl && parsed.baseUrl!==url)throw new Error('The pairing credential belongs to a different website.');
     const connection={kind:'cloud',url,...parsed}; delete connection.baseUrl;
-    const session=await new AtlasClient(connection,fetcher).request('/api/session');
-    if(session.signedIn!==true)throw new Error('Sign in on the website and create a device pairing credential.');
-    return connection;
+    const client=new AtlasClient(connection,fetcher,options);
+    try {
+      const session=await client.request('/api/session');
+      if(session.signedIn!==true)throw new Error('Sign in on the website and create a device pairing credential.');
+      return connection;
+    } finally { client.dispose(); }
   }
-  static async connectRuntime(base,controlToken,fetcher=fetch) {
+  static async connectRuntime(base,controlToken,fetcher=fetch,options={}) {
     const url=origin(base);
     if(base.replace(/\/$/,'')!==url)throw new Error('Use the canonical runtime origin without aliases or path components.');
     const connection=validateConnection({kind:'runtime',url,controlToken});
-    const client=new AtlasClient(connection,fetcher);
-    const result=await client.request('/v1/status');
-    if(result.ok!==true||result.execution!=='headless')throw new Error('This endpoint is not a Daftar headless runtime.');
-    await client.snapshot();
-    return connection;
+    const client=new AtlasClient(connection,fetcher,options);
+    try {
+      const result=await client.request('/v1/status');
+      if(result.ok!==true||result.execution!=='headless')throw new Error('This endpoint is not a Daftar headless runtime.');
+      await client.snapshot();
+      return connection;
+    } finally { client.dispose(); }
   }
 }
 function studioUrl(base, companyId, view) {

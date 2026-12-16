@@ -1,9 +1,11 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { BrowserWindow, WebContentsView, shell } from 'electron';
 import type { ShellMode } from '../shared/contract';
 import { CHANNELS } from '../shared/contract';
 import { validateExternalUrl } from './urlValidation';
+import { isShellDocumentUrl } from './senderGuard';
 
 /**
  * Window management.
@@ -27,6 +29,10 @@ export interface ShellWindows {
 
 export function getRendererDistDir(): string {
   return path.join(__dirname, '..', 'renderer');
+}
+
+export function getShellChromeUrl(): string {
+  return pathToFileURL(path.join(getRendererDistDir(), 'chrome.html')).toString();
 }
 
 export function getAtlasDir(): string | null {
@@ -83,13 +89,15 @@ export function createShellWindow(): BrowserWindow {
   win.removeMenu();
 
   guardWindowOpen(win.webContents);
-  // The chrome page must never navigate away to a remote origin.
-  win.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('file://')) {
+  // Keep the preload on the pinned chrome document, including local files.
+  const preventChromeNavigation = (event: Electron.Event, url: string) => {
+    if (!isShellDocumentUrl(url, getShellChromeUrl())) {
       event.preventDefault();
-      void openExternalUrl(url);
+      if (/^https?:/i.test(url)) void openExternalUrl(url);
     }
-  });
+  };
+  win.webContents.on('will-navigate', preventChromeNavigation);
+  win.webContents.on('will-redirect', preventChromeNavigation);
 
   void win.loadFile(path.join(getRendererDistDir(), 'chrome.html'));
   return win;

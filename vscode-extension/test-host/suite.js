@@ -72,9 +72,10 @@ exports.run = async function run() {
 
     const commands = await vscode.commands.getCommands(true);
     const expectedCommands = extension.packageJSON.contributes.commands.map(command => command.command);
-    assert.equal(expectedCommands.length, 11, 'The installed package must expose the eleven reviewed commands');
+    assert.equal(expectedCommands.length, 12, 'The installed package must expose the twelve reviewed commands');
     assert.ok(expectedCommands.includes('atlas.connectRuntime'));
     assert.ok(expectedCommands.includes('atlas.creativeTools'));
+    assert.ok(expectedCommands.includes('atlas.selectCompany'));
     for (const command of expectedCommands) assert.ok(commands.includes(command), `Registered command missing: ${command}`);
     receipt.commands = expectedCommands;
     receipt.checks.push('All contributed Atlas commands registered');

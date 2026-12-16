@@ -16,7 +16,7 @@ import { downloadModelFiles, DownloadCancelledError, type FetchLike } from './do
 import { createVenv, VenvError } from './venv';
 import { JobManager } from './jobs';
 import { SettingsStore } from './settings';
-import { openExternalUrl, WindowManager } from './windows';
+import { getShellChromeUrl, openExternalUrl, WindowManager } from './windows';
 import { CredentialVault, isApiProvider, isCredentialProvider } from './vault';
 import { importCredentialFromFile } from './credentialImport';
 import { listProviderModels } from './providers';
@@ -28,8 +28,11 @@ import { OfficeService } from './office';
 import type { OfficeWorkerController } from './officeWorker';
 import type { CloudSyncService } from './cloudSync';
 import { ModelPoolError, type ModelPoolService } from './modelPool';
+import type { ControlSessions } from './controlSessions';
 
 export interface IpcContext {
+  controlSessions?: ControlSessions;
+  copyControlSessionConnection?: (id: string) => Promise<{ok: boolean; error?: string}>;
   windowManager: WindowManager;
   jobManager: JobManager;
   settings: SettingsStore;
@@ -73,7 +76,7 @@ export function registerIpc(ctx: IpcContext): Map<string, (...args: unknown[]) =
   function guard(handler: Handler): Handler {
     const protectedHandler = (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       const wc = windowManager.window.isDestroyed() ? null : windowManager.window.webContents;
-      if (!isTrustedLocalSender(event, wc)) throw new UntrustedSenderError();
+      if (!isTrustedLocalSender(event, wc, getShellChromeUrl())) throw new UntrustedSenderError();
       return handler(event, ...args);
     };
     originalHandlers.set(protectedHandler, handler);
@@ -95,6 +98,19 @@ export function registerIpc(ctx: IpcContext): Map<string, (...args: unknown[]) =
   });
 
   register(CHANNELS.getSystemInfo, guard(() => getSystemInfo(userDataPath)));
+  const control = () => { if (!ctx.controlSessions) throw new Error('Scoped control sessions are unavailable.'); return ctx.controlSessions; };
+  register(CHANNELS.controlSessionSnapshot, guard(() => control().snapshot()));
+  register(CHANNELS.openControlSession, guard(async (_event, input) => {
+    const state = await officeService.officeSnapshot();
+    if (!state.ok || !state.snapshot?.departments.some(d => d.id === input?.departmentId && d.companyId === input?.companyId)) throw new Error('Choose a department in this company.');
+    return control().open(input);
+  }));
+  register(CHANNELS.checkpointControlSession, guard((_event, input) => control().checkpoint(input)));
+  register(CHANNELS.revokeControlSession, guard((_event, input) => {
+    if (!input || typeof input.id !== 'string' || !Number.isSafeInteger(input.expectedRevision) || typeof input.close !== 'boolean' || Object.keys(input).some(k => !['id', 'expectedRevision', 'close'].includes(k))) throw new Error('Use the current session id, revision and close flag.');
+    return control().revoke(input.id, input.expectedRevision, input.close);
+  }));
+  register(CHANNELS.copyControlSessionConnection, guard((_event, id) => typeof id === 'string' && ctx.copyControlSessionConnection ? ctx.copyControlSessionConnection(id) : {ok:false,error:'Connection configuration is unavailable.'}));
   register(CHANNELS.copyEditorPairing, guard(() => ctx.copyEditorPairing?.() ?? {ok:false,error:'Editor pairing is unavailable.'}));
   register(CHANNELS.cloudStatus, guard(() => {
     if (!ctx.cloudSync) throw new Error('Cloud connection is unavailable.');

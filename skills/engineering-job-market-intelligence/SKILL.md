@@ -40,7 +40,9 @@ Preserve each immutable snapshot. Compare stable `(source, company, source_job_i
 python3 scripts/snapshot_diff.py --previous old.json --current new.json --output changes.json
 ```
 
-The diff tool requires `ijson` (with the yajl2_c backend). It streams each snapshot in a single pass into a temporary disk-backed SQLite index, so snapshots of hundreds of megabytes are compared in roughly constant memory without loading either file into Python. Malformed or unreadable input files abort with a clear error and a non-zero exit code.
+Both scripts require a new output path: an existing file, symlink, hard link or input alias is rejected before collection/comparison, and exclusive creation prevents a racing writer from being overwritten. Preserve the old files and choose a stamped filename for every attempt.
+
+The diff tool requires `ijson` (with the yajl2_c backend). It streams each input into a temporary disk-backed SQLite index without loading the entire input snapshot. The returned added/changed/removed lists still use memory proportional to the change set; this is not a constant-memory report writer. Malformed input aborts without a success report, and the SQLite connection closes on failure as well as success. Large comparisons need an explicit memory/time budget and a smaller scope when the full change set cannot fit.
 
 Maintain `first_seen`, `last_seen`, `removed_at`, and `status` in the longitudinal store. A disappearance means “not returned by this source now,” not necessarily filled or canceled. Re-fetch failures must not mark all prior records removed.
 

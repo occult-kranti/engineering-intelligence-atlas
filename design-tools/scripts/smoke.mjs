@@ -10,7 +10,7 @@ const id = crypto.randomUUID().slice(0,8);
 const outputs = [];
 const receiptFile = path.join(root, '.work', 'openpencil-smoke.json');
 await fs.mkdir(path.dirname(receiptFile), {recursive:true});
-const receipt = {schemaVersion:1,status:'failed',tool:'@open-pencil/cli',toolVersion:'0.16.0',startedAt:new Date().toISOString(),operations:outputs};
+const receipt = {schemaVersion:1,status:'failed',tool:'@open-pencil/cli',toolVersion:'0.18.0',startedAt:new Date().toISOString(),operations:outputs};
 try {
   outputs.push(await runDesignOperation({workspace:root,operation:'import-html',input:'fixtures/office-handoff.html',output:`office-${id}.fig`}));
   const input=outputs[0].output;
@@ -18,7 +18,9 @@ try {
   outputs.push(await runDesignOperation({workspace:root,operation:'convert-fig',input,output:`office-${id}-roundtrip.fig`}));
   outputs.push(await runDesignOperation({workspace:root,operation:'export-svg',input:outputs[2].output,output:`office-${id}.svg`}));
   const inspection=JSON.parse(await fs.readFile(path.join(root,outputs[1].output),'utf8'));
-  assert.equal(inspection.pages,1);
+  assert.ok(Array.isArray(inspection.pages), 'Pinned OpenPencil 0.18 emits page metadata records');
+  assert.equal(inspection.pages.length,1);
+  assert.equal(inspection.pages[0].nodes,12);
   assert.equal(inspection.totalNodes,12);
   assert.equal(inspection.types.FRAME,7);
   assert.equal(inspection.types.TEXT,5);

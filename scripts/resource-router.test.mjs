@@ -309,3 +309,27 @@ test('resource context stays inside the existing native token and spend admissio
   assert.match(settled.error, /Token budget does not fit/);
   assert.equal(settled.costUsd, 0); assert.equal(settled.costStatus, 'observed');
 });
+
+test('provider-facing context redacts credentials consistently across assembled sections', async t => {
+  const OfficeWorker = await loadWorker(), seed = temp(t);
+  const worker = new OfficeWorker({ seedDir: seed, artifactRoot: path.join(seed, 'artifacts'),
+    snapshot: async () => { throw new Error('No runtime reads'); },
+    command: async () => { throw new Error('No native writes'); },
+    generate: async () => { throw new Error('No provider dispatch'); } });
+  t.after(() => worker.stop());
+  const synthetic = 'ghp_' + 'SYNTHETIC_CREDENTIAL_123456789';
+  const job = { id: 'redaction-job', companyId: 'alpha', employeeId: 'analyst',
+    goal: 'Summarize ordinary facts ' + synthetic, allowedTools: [], dependencies: [], knowledgeTransferIds: [],
+    provider: 'anthropic', model: 'fixture', promptVersion: 'test', limits: { maxTokens: 64000, maxUsd: 1, maxMinutes: 1 } };
+  const snapshot = { employees: [{ id: 'analyst', name: 'Synthetic ' + synthetic, role: 'Analyst', kind: 'specialist', skillPaths: [] }],
+    jobs: [], knowledge: [{ id: 'note', companyId: 'alpha', title: 'Synthetic saved fact',
+      summary: 'quasarbattery evidence with accidental credential ' + synthetic, artifactUri: null }], portfolio: { transfers: [] } };
+  const result = worker.prompts(job, snapshot, 'Untrusted prepared source ' + synthetic);
+  assert.equal(result.system.includes(synthetic), false, 'Identity/role context must not expose credentials');
+  assert.equal(result.prompt.includes(synthetic), false, 'Goal, saved knowledge and prepared source must use the same redaction boundary');
+  assert.match(result.prompt, /quasarbattery evidence/);
+  assert.match(result.prompt, /\[redacted\]/);
+  assert.equal(result.contextHash, digest(JSON.stringify({ company: job.companyId, employee: job.employeeId,
+    system: result.system, prompt: result.prompt, provider: job.provider, model: job.model,
+    version: job.promptVersion, maxTokens: job.limits.maxTokens })), 'Context identity must cover the exact redacted provider input');
+});

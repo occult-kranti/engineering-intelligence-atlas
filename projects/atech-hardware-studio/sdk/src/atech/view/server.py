@@ -118,6 +118,8 @@ class Watcher:
 
 def _handler(project_yaml: Path, watcher: Watcher) -> type[BaseHTTPRequestHandler]:
     static = static_dir().resolve()
+    # This viewer pins one generation for its lifetime. Publishing a new release
+    # changes the next viewer, never the bytes beneath an already displayed scene.
     glbs = glb_dir().resolve()
 
     class Handler(BaseHTTPRequestHandler):
@@ -157,7 +159,7 @@ def _handler(project_yaml: Path, watcher: Watcher) -> type[BaseHTTPRequestHandle
             if path in ("/", "/index.html"):
                 self._file(static, "index.html", cache=False)
             elif path == "/scene.json":
-                scene = build_scene(project_yaml)
+                scene = build_scene(project_yaml, asset_root=glbs)
                 scene["version"] = watcher.version
                 scene["path"] = str(project_yaml)
                 self._send(HTTPStatus.OK, json.dumps(scene).encode(), "application/json")
@@ -168,7 +170,7 @@ def _handler(project_yaml: Path, watcher: Watcher) -> type[BaseHTTPRequestHandle
                       "pages": watcher.pages}
                 self._send(HTTPStatus.OK, json.dumps(me).encode(), "application/json")
             elif path.startswith("/glb/") and _GLB_NAME.match(path[5:]):
-                self._file(glbs, path[5:], cache=True)
+                self._file(glbs, path[5:], cache=False)
             elif path.startswith("/static/"):
                 self._file(static, path[len("/static/"):], cache=False)
             else:

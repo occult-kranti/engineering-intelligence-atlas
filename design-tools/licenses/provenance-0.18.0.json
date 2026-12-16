@@ -1,0 +1,9 @@
+{
+  "package": "@open-pencil/cli",
+  "version": "0.18.0",
+  "license": "MIT",
+  "registryTarball": "https://registry.npmjs.org/@open-pencil/cli/-/cli-0.18.0.tgz",
+  "integrity": "sha512-9ZzylBen/B7cdOzCb7N9iu4xIGD8qnCD/eNuwQ7kc178hdf6nksoecOJXsPQ+zSzEXxSVHUvTmOBDmAqFDVqQg==",
+  "licenseSha256": "38ac54d3b48ccb6b3c0044b37bec1d75c21c3dc38b34a5a8c52a3cea34ba514b",
+  "validation": "npm ci --ignore-scripts; new CLI smoke recorded separately"
+}

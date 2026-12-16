@@ -182,12 +182,20 @@ export function queryGraph(graph: KnowledgeGraph, q: GraphQuery, grant: GraphGra
   const candidates=[...new Set([...lr.keys(),...gr.keys()])].map(index=>({index,score:(lr.has(index)?1/(60+lr.get(index)!):0)+(gr.has(index)?0.7/(60+gr.get(index)!):0)}))
     .sort((a,b)=>b.score-a.score || compare(key(nodes[a.index]!),key(nodes[b.index]!)));
   const sourceMap=new Map(graph.sources.map(s=>[s.id,s]));
+  // A small packet can reject many candidates. Index their first six incident
+  // edges once instead of rescanning the complete edge list for each row.
+  const connections=new Map<string,GraphEdge[]>(nodes.map(n=>[key(n),[]]));
+  for(const e of edges){
+    const from=connections.get(scope(e)+'/'+e.source)!,to=connections.get(scope(e)+'/'+e.target)!;
+    if(from.length<6)from.push(e);
+    if(from!==to&&to.length<6)to.push(e);
+  }
   const size=():number=>encoder.encode(JSON.stringify(packet)).length;
   packet.omittedCount=candidates.length;
   for(const candidate of candidates) {
     if(packet.results.length>=options.maxResults) break;
     const n=nodes[candidate.index]!;
-    const result:GraphResult={id:n.id,scope:scope(n),label:n.label,type:n.type,domain:n.domain,summary:n.summary.slice(0,1000),status:n.status ?? 'not-specified',score:Number(candidate.score.toPrecision(8)),lexicalRank:lr.get(candidate.index) ?? null,graphRank:gr.get(candidate.index) ?? null,matchedTerms:matches.get(candidate.index) ?? [],sources:n.source_ids.slice(0,4).map(id=>{const s=sourceMap.get(id)!;return{id,title:s.title.slice(0,220),url:s.url,accessDepth:s.access_depth ?? 'not-specified'};}),connections:edges.filter(e=>scope(e)===scope(n)&&(e.source===n.id||e.target===n.id)).slice(0,6).map(e=>({id:e.source===n.id?e.target:e.source,relation:e.type,direction:e.source===n.id?'outgoing':'incoming'}))};
+    const result:GraphResult={id:n.id,scope:scope(n),label:n.label,type:n.type,domain:n.domain,summary:n.summary.slice(0,1000),status:n.status ?? 'not-specified',score:Number(candidate.score.toPrecision(8)),lexicalRank:lr.get(candidate.index) ?? null,graphRank:gr.get(candidate.index) ?? null,matchedTerms:matches.get(candidate.index) ?? [],sources:n.source_ids.slice(0,4).map(id=>{const s=sourceMap.get(id)!;return{id,title:s.title.slice(0,220),url:s.url,accessDepth:s.access_depth ?? 'not-specified'};}),connections:connections.get(key(n))!.map(e=>({id:e.source===n.id?e.target:e.source,relation:e.type,direction:e.source===n.id?'outgoing':'incoming'}))};
     packet.results.push(result);packet.omittedCount--;
     if(size()>options.maxBytes) {packet.results.pop();packet.omittedCount++;}
   }

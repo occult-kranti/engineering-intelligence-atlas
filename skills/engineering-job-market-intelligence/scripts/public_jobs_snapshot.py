@@ -18,6 +18,7 @@ import urllib.robotparser
 from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urlparse
+from immutable_json import require_new_output, write_json_new
 
 import requests
 from bs4 import BeautifulSoup
@@ -284,6 +285,10 @@ def main() -> int:
     args = parser.parse_args()
     if not args.amazon and not args.greenhouse_board:
         parser.error("select --amazon or at least one --greenhouse-board")
+    try:
+        require_new_output(args.output)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     collector = Collector(max(args.delay, 0.1), 45)
     records: list[dict[str, Any]] = []
     failures = []
@@ -310,8 +315,10 @@ def main() -> int:
             "Sources returning 401/403 are stopped and logged; no access-control bypass is attempted.",
         ],
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        write_json_new(args.output, payload)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     print(json.dumps({"output": str(args.output), "record_count": len(records), "failures": failures}, indent=2))
     return 1 if not records and failures else 0
 

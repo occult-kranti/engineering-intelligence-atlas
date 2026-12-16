@@ -61,3 +61,53 @@ The upstream source distribution does not include its own test suite. These resu
 PyPI and the package's `pyproject.toml`/`PKG-INFO` identify the SDK license as MIT. The downloaded source archive did not contain the advertised top-level `LICENSE` file. Original package metadata and the bundled Three.js license notice have been retained; no missing copyright statement has been invented.
 
 The advertised GitHub repository returned 404 during this work, and a normal public clone required unavailable authentication. The reproducible starting point is therefore the official PyPI source archive recorded in the provenance file. Original upstream files can be checked against the recorded hashes to distinguish this patch from the published package.
+
+## Security and preservation update — December 15, 2026
+
+`atech.release_assets` now publishes releases as immutable generations. Both the
+viewer maintainer refresh and simulation cache require an independently expected
+archive SHA-256. They read and validate the complete ZIP, preserve its original
+bytes inside the new generation, compare cached file contents to that pinned
+archive, and atomically change a small selection pointer only after verification.
+Old loose models and generations are retained. Failed downloads, malformed
+archives, changed cache files, lock collisions and history limits preserve the
+previous selection; a malformed current pointer cannot be silently overwritten.
+Directory and file synchronization precede successful publication on POSIX.
+
+Use `atech sim-assets ... --fetch TAG --release-sha256 SHA256` or set
+`ATECH_RELEASE_SHA256` from the independent release review. The viewer maintainer
+command is `python -m atech.view.bundle TAG --sha256 SHA256`. These are explicit
+download operations; no release is fetched merely by importing the SDK. The
+repository's previously bundled assets remain available without a new download.
+
+The preflight accepts bounded embedded GLB assets, rejects malformed/truncated
+chunks and JSON, external/data URIs, cyclic or multiply parented node graphs,
+and excessive decoded allocations. Seventeen existing bundled GLBs pass this
+structural profile. Their geometry was not rendered or parsed by trimesh during
+this verification. When a user explicitly runs an export, the hash and parser
+receive the same captured model bytes. This is an integrity boundary, not a
+general native-parser sandbox or a malware clearance.
+
+The viewer captures one verified generation for its lifetime and uses that same
+generation for both scene metadata and model responses. A refreshed release is
+used by a subsequently opened viewer; a live page is not silently switched to
+different model bytes. GLB HTTP responses are no-store so a future viewer cannot
+reuse a stale model under the same URL. Scene building also preserves the strict
+boolean contract for `swap_lines` instead of turning the string `"false"` into true.
+
+Targeted offline regressions are in `tests/test_release_assets.py`. Run them with
+the SDK's normal dependencies using `PYTHONPATH=src python3 -m unittest discover
+-s tests -v`. `tests/run_offline_security.py` is a narrower audit runner that can
+replace a missing pyserial import with an inert stub whose hardware calls fail;
+it does not install dependencies or enable downloads. PyYAML, Pydantic and Jinja2
+remain real dependencies. No firmware build, USB operation, provider call, native
+geometry parse, browser rendering or physical-board acceptance is claimed by
+these tests.
+
+The December 15 offline run passed **52 tests**: the 17 existing project/CLI
+validation cases and 35 new release, cache, GLB-boundary and viewer-consistency
+cases. It used Python 3.12.16 and the existing system Jinja2 3.1.6 / MarkupSafe
+2.1.5; no dependency was downloaded. pyserial was unavailable and replaced only
+for import by the runner's rejecting stub. Separate geometry-audit tests cover
+namespace refusal, bounded synthetic child processes and metadata mode; they
+do not establish a functioning trimesh sandbox in this environment.

@@ -142,6 +142,12 @@ function queryGraph(graph, q, grant) {
   const lr = new Map(lexical.map((r, i) => [r.index, i + 1])), gr = new Map(graphRanks.map((r, i) => [r.index, i + 1])), matches = new Map(lexical.map((r) => [r.index, r.matched]));
   const candidates = [.../* @__PURE__ */ new Set([...lr.keys(), ...gr.keys()])].map((index2) => ({ index: index2, score: (lr.has(index2) ? 1 / (60 + lr.get(index2)) : 0) + (gr.has(index2) ? 0.7 / (60 + gr.get(index2)) : 0) })).sort((a, b) => b.score - a.score || compare(key(nodes[a.index]), key(nodes[b.index])));
   const sourceMap = new Map(graph.sources.map((s) => [s.id, s]));
+  const connections = new Map(nodes.map((n) => [key(n), []]));
+  for (const e of edges) {
+    const from = connections.get(scope(e) + "/" + e.source), to = connections.get(scope(e) + "/" + e.target);
+    if (from.length < 6) from.push(e);
+    if (from !== to && to.length < 6) to.push(e);
+  }
   const size = () => encoder.encode(JSON.stringify(packet)).length;
   packet.omittedCount = candidates.length;
   for (const candidate of candidates) {
@@ -150,7 +156,7 @@ function queryGraph(graph, q, grant) {
     const result = { id: n.id, scope: scope(n), label: n.label, type: n.type, domain: n.domain, summary: n.summary.slice(0, 1e3), status: n.status ?? "not-specified", score: Number(candidate.score.toPrecision(8)), lexicalRank: lr.get(candidate.index) ?? null, graphRank: gr.get(candidate.index) ?? null, matchedTerms: matches.get(candidate.index) ?? [], sources: n.source_ids.slice(0, 4).map((id) => {
       const s = sourceMap.get(id);
       return { id, title: s.title.slice(0, 220), url: s.url, accessDepth: s.access_depth ?? "not-specified" };
-    }), connections: edges.filter((e) => scope(e) === scope(n) && (e.source === n.id || e.target === n.id)).slice(0, 6).map((e) => ({ id: e.source === n.id ? e.target : e.source, relation: e.type, direction: e.source === n.id ? "outgoing" : "incoming" })) };
+    }), connections: connections.get(key(n)).map((e) => ({ id: e.source === n.id ? e.target : e.source, relation: e.type, direction: e.source === n.id ? "outgoing" : "incoming" })) };
     packet.results.push(result);
     packet.omittedCount--;
     if (size() > options.maxBytes) {
@@ -265,7 +271,8 @@ function buildDonnaBrain(snapshot, companyId) {
   const offices = cap(unique((snapshot.offices ?? []).filter((x) => x.companyId === companyId)), 200);
   const departments = cap(unique((snapshot.departments ?? []).filter((x) => x.companyId === companyId)), 500);
   const employees = cap(unique((snapshot.employees ?? []).filter((x) => x.companyId === companyId)), 1e3);
-  const knowledge = cap(unique((snapshot.knowledge ?? []).filter((x) => x.companyId === companyId && ordinary(x))), 5e3);
+  const allKnowledge = unique((snapshot.knowledge ?? []).filter((x) => x.companyId === companyId && ordinary(x)));
+  const knowledge = cap(allKnowledge, 5e3);
   const goals = cap(unique((snapshot.goals ?? []).filter((x) => x.companyId === companyId)), 500);
   const jobs = cap(unique((snapshot.jobs ?? []).filter((x) => x.companyId === companyId)), 500);
   function add(kind, id, label, summary, status, updatedAt, extra = {}) {
@@ -310,7 +317,7 @@ function buildDonnaBrain(snapshot, companyId) {
     if (d.parentDepartmentId) link("department:" + d.id, "department:" + d.parentDepartmentId, "part_of", "Nested department");
   }
   for (const e of employees) link("employee:" + e.id, e.departmentId ? "department:" + e.departmentId : e.officeId ? "office:" + e.officeId : root.id, "part_of", "Saved assignment");
-  const noteRecords = new Map(knowledge.map((k) => [k.id, k]));
+  const noteRecords = new Map(allKnowledge.map((k) => [k.id, k]));
   let questions = 0, corrections = 0;
   for (const k of knowledge) {
     const note = readBrainNote(k.summary), created = instant(k.createdAt);
@@ -326,12 +333,13 @@ function buildDonnaBrain(snapshot, companyId) {
     if (note?.type === "question") questions++;
     link(n.id, root.id, "part_of", "Recorded company knowledge");
   }
-  for (const k of knowledge) {
+  for (const k of allKnowledge) {
     const note = readBrainNote(k.summary);
     if (!note?.supersedes) continue;
     const old = noteRecords.get(note.supersedes), stamp = instant(k.createdAt), oldStamp = old && instant(old.createdAt);
     if (!old || old.id === k.id || !stamp || !oldStamp || stamp <= oldStamp || note.expiresAt && note.expiresAt <= stamp) continue;
     const prior = index.get("knowledge:" + old.id);
+    if (!prior) continue;
     if (!prior.valid_until || stamp < prior.valid_until) prior.valid_until = stamp;
     prior.supersededBy = k.id;
     corrections++;

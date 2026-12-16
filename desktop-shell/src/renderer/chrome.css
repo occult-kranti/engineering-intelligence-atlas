@@ -1097,3 +1097,14 @@ html[data-theme] body { color: var(--ink); background: var(--canvas); }
   :root[data-theme] .office-blueprint.list-mode .room-occupant-more { grid-column: 1/-1; }
 }
 @media (forced-colors:active) { .org-department,.blueprint-room,.ownership-card { border: 2px solid CanvasText; box-shadow: none !important; } .org-root::after,.org-branch::before { background: CanvasText; } .heat-reading { border-color: CanvasText !important; } }
+/* Session context remains inside the existing canvas popup, with readable long hashes. */
+.control-sessions { content-visibility: auto; }
+.control-session-details { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr); gap: .5rem 1rem; }
+.control-session-details dt { font-weight: 600; }
+.control-session-details dd { margin: 0; overflow-wrap: anywhere; }
+.control-session-handoff { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow: auto; padding: 1rem; font: inherit; }
+.control-sessions textarea { width: 100%; resize: vertical; }
+.control-sessions details { margin-block: 1rem; }
+.control-sessions summary { cursor: pointer; padding-block: .75rem; }
+.control-session-receipts { overflow-wrap: anywhere; }
+.control-session-receipts ul { max-height: 14rem; overflow: auto; }

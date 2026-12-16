@@ -5,10 +5,13 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
 import re
+import stat
 from pathlib import Path
 
 HASH = re.compile(r"^[a-f0-9]{64}$")
+MAX_INPUT_BYTES = 4 * 1024 * 1024
 
 
 def digest(value):
@@ -235,10 +238,32 @@ def load_json(path):
                 raise ValueError("duplicate JSON key: " + key)
             out[key] = value
         return out
-    raw = Path(path).read_bytes()
-    if len(raw) > 4 * 1024 * 1024:
+    path = Path(path)
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("receipt/protocol must be a regular file, not a symlink or special file")
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as source:
+        opened = os.fstat(source.fileno())
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            raise ValueError("receipt/protocol changed before reading")
+        if opened.st_size > MAX_INPUT_BYTES:
+            raise ValueError("receipt/protocol exceeds the 4 MiB review bound")
+        raw = source.read(MAX_INPUT_BYTES + 1)
+        after = os.fstat(source.fileno())
+    if len(raw) > MAX_INPUT_BYTES:
         raise ValueError("receipt/protocol exceeds the 4 MiB review bound")
-    return json.loads(raw, object_pairs_hook=unique, parse_constant=lambda value: (_ for _ in ()).throw(ValueError("non-finite JSON number")))
+    identity = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+    if identity(before) != identity(opened) or identity(opened) != identity(after) or identity(after) != identity(path.lstat()) or len(raw) != after.st_size:
+        raise ValueError("receipt/protocol changed while reading")
+    def finite_float(value):
+        result = float(value)
+        if not math.isfinite(result):
+            raise ValueError("non-finite JSON number")
+        return result
+    return json.loads(raw, object_pairs_hook=unique, parse_float=finite_float,
+                      parse_constant=lambda value: (_ for _ in ()).throw(ValueError("non-finite JSON number")))
 
 
 def main():

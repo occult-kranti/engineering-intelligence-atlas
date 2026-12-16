@@ -78,7 +78,8 @@ export function buildDonnaBrain(snapshot:OfficeSnapshot,companyId:string):DonnaB
   const offices=cap(unique((snapshot.offices??[]).filter(x=>x.companyId===companyId)),200);
   const departments=cap(unique((snapshot.departments??[]).filter(x=>x.companyId===companyId)),500);
   const employees=cap(unique((snapshot.employees??[]).filter(x=>x.companyId===companyId)),1000);
-  const knowledge=cap(unique((snapshot.knowledge??[]).filter(x=>x.companyId===companyId&&ordinary(x))),5000);
+  const allKnowledge=unique((snapshot.knowledge??[]).filter(x=>x.companyId===companyId&&ordinary(x)));
+  const knowledge=cap(allKnowledge,5000);
   const goals=cap(unique((snapshot.goals??[]).filter(x=>x.companyId===companyId)),500);
   const jobs=cap(unique((snapshot.jobs??[]).filter(x=>x.companyId===companyId)),500);
   function add(kind:string,id:string,label:string,summary:string,status:string,updatedAt?:string,extra:Record<string,unknown>={}):GraphNode {
@@ -98,14 +99,16 @@ export function buildDonnaBrain(snapshot:OfficeSnapshot,companyId:string):DonnaB
   for(const o of offices)link('office:'+o.id,root.id,'part_of','Office in company');
   for(const d of departments){link('department:'+d.id,'office:'+d.officeId,'part_of','Department in office');if(d.parentDepartmentId)link('department:'+d.id,'department:'+d.parentDepartmentId,'part_of','Nested department');}
   for(const e of employees)link('employee:'+e.id,e.departmentId?'department:'+e.departmentId:e.officeId?'office:'+e.officeId:root.id,'part_of','Saved assignment');
-  const noteRecords=new Map(knowledge.map(k=>[k.id,k]));let questions=0,corrections=0;
+  const noteRecords=new Map(allKnowledge.map(k=>[k.id,k]));let questions=0,corrections=0;
   for(const k of knowledge){const note=readBrainNote(k.summary),created=instant(k.createdAt);const n=add('knowledge',k.id,k.title,note?note.body+'\nTags: '+note.tags.join(', '):k.summary,note?.type==='question'?'open-question':note?'recorded-'+note.type:'recorded-knowledge',k.createdAt,{noteType:note?.type??'knowledge',tags:note?.tags??[],artifactRef:text(k.artifactUri,500),...(created?{valid_from:created}:{}),...(note?.expiresAt&&(!created||note.expiresAt>created)?{valid_until:note.expiresAt}:{})});
     if(recognizedEnvelope(k.summary)&&!note){n.status='quarantined';n.summary='Saved brain note has invalid or unsupported metadata. Inspect the original native record before using it as evidence.';}
     if(note?.expiresAt&&created&&note.expiresAt<=created){n.status='retracted';n.expiredAt=note.expiresAt;}
     if(note?.type==='question')questions++;link(n.id,root.id,'part_of','Recorded company knowledge');}
-  for(const k of knowledge){const note=readBrainNote(k.summary);if(!note?.supersedes)continue;const old=noteRecords.get(note.supersedes),stamp=instant(k.createdAt),oldStamp=old&&instant(old.createdAt);
+  // Projection limits must not revive a retained old note when its valid
+  // correction is omitted. Derive retirement from the complete scoped history.
+  for(const k of allKnowledge){const note=readBrainNote(k.summary);if(!note?.supersedes)continue;const old=noteRecords.get(note.supersedes),stamp=instant(k.createdAt),oldStamp=old&&instant(old.createdAt);
     if(!old||old.id===k.id||!stamp||!oldStamp||stamp<=oldStamp||note.expiresAt&&note.expiresAt<=stamp)continue;
-    const prior=index.get('knowledge:'+old.id)!;if(!prior.valid_until||stamp<prior.valid_until)prior.valid_until=stamp;
+    const prior=index.get('knowledge:'+old.id);if(!prior)continue;if(!prior.valid_until||stamp<prior.valid_until)prior.valid_until=stamp;
     prior.supersededBy=k.id;corrections++;link('knowledge:'+k.id,prior.id,'supersedes','Correction preserves the earlier record in history');}
   for(const g of goals)add('goal',g.id,g.title,g.description,g.status,g.updatedAt,{goalMode:g.mode});
   for(const j of jobs)add('job',j.id,j.goal.slice(0,160),(j.summary??j.error??'No result summary recorded.')+'\nExecution: '+j.status,j.status,j.updatedAt,{artifactRef:text(j.artifactUri,500)});

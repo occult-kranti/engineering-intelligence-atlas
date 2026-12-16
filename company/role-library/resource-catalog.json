@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026-11-25-company-skill-integration",
+  "catalogVersion": "2026-12-15-donna-session-routing",
   "source": {
     "path": "site-source/src/data/resources.ts",
     "fileSha256": "e1c4307f56b2374dfd23826bce554f1b8faa27e6482cfaf8563d071ee48a86a1",
@@ -2544,7 +2544,8 @@
       "kind": "documentation",
       "skillIds": [
         "agent-research-director",
-        "ai-open-model-research"
+        "ai-open-model-research",
+        "donna-session-orchestrator"
       ],
       "review": {
         "status": "reference-only",
@@ -2966,7 +2967,8 @@
       "kind": "repository",
       "skillIds": [
         "ai-open-model-research",
-        "local-model-runtime-engineering"
+        "local-model-runtime-engineering",
+        "donna-session-orchestrator"
       ],
       "review": {
         "status": "reference-only",
@@ -3001,7 +3003,8 @@
       "kind": "documentation",
       "skillIds": [
         "ai-open-model-research",
-        "local-model-runtime-engineering"
+        "local-model-runtime-engineering",
+        "donna-session-orchestrator"
       ],
       "review": {
         "status": "reference-only",
@@ -10280,7 +10283,8 @@
       "kind": "paper",
       "skillIds": [
         "agent-research-director",
-        "ai-open-model-research"
+        "ai-open-model-research",
+        "donna-session-orchestrator"
       ],
       "review": {
         "status": "metadata-reviewed",
@@ -11655,7 +11659,8 @@
       "id": "resource-fcd4f4d3620c3cb5",
       "kind": "paper",
       "skillIds": [
-        "graph-memory-research"
+        "graph-memory-research",
+        "donna-session-orchestrator"
       ],
       "review": {
         "status": "source-excerpt-reviewed",
@@ -12183,7 +12188,8 @@
       "kind": "documentation",
       "skillIds": [
         "project-research-consolidation",
-        "olympus-project-archive"
+        "olympus-project-archive",
+        "donna-session-orchestrator"
       ],
       "review": {
         "status": "source-excerpt-reviewed",
@@ -12636,6 +12642,29 @@
         "skills/olympus-project-archive/SKILL.md",
         "skills/olympus-project-archive/references/source-pins.json",
         "company/role-library/research-skill-map.json"
+      ]
+    },
+    {
+      "skill": "donna-session-orchestrator",
+      "roleKeys": [
+        "donna",
+        "subdirector",
+        "knowledge",
+        "qa"
+      ],
+      "purpose": "Coordinate version-pinned department sessions, bounded job handoffs and backup evidence review through existing authorized Donna runtimes.",
+      "resourceIds": [
+        "resource-ffc229d83891918f",
+        "resource-18d24818f9704b92",
+        "resource-fcd4f4d3620c3cb5",
+        "resource-082a5e6c4cdf3b1a",
+        "resource-01af72ffe9cf4bc4",
+        "resource-8f4d2163b5e697a7"
+      ],
+      "localReferences": [
+        "skills/donna-session-orchestrator/SKILL.md",
+        "skills/donna-session-orchestrator/references/session-boundaries.md",
+        "company/role-library/donna.md"
       ]
     }
   ]

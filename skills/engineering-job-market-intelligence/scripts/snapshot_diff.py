@@ -7,11 +7,13 @@ Python memory. The output schema and comparison semantics are identical to
 the original in-memory implementation.
 """
 import argparse
+from contextlib import closing
 import datetime as dt
 import json
 import sqlite3
 import tempfile
 from pathlib import Path
+from immutable_json import require_new_output, write_json_new
 
 try:
     import ijson
@@ -118,8 +120,12 @@ def main():
     p.add_argument("--output", required=True, type=Path)
     args = p.parse_args()
     try:
-        with tempfile.TemporaryDirectory(prefix="snapshot_diff_") as tmp:
-            conn = sqlite3.connect(str(Path(tmp) / "index.db"))
+        require_new_output(args.output, (args.previous, args.current))
+    except (OSError, ValueError) as exc:
+        p.error(str(exc))
+    try:
+        with tempfile.TemporaryDirectory(prefix="snapshot_diff_") as tmp, \
+                closing(sqlite3.connect(str(Path(tmp) / "index.db"))) as conn:
             conn.execute("PRAGMA journal_mode = OFF")
             conn.execute("PRAGMA synchronous = OFF")
             conn.execute("PRAGMA temp_store = MEMORY")
@@ -145,7 +151,6 @@ def main():
             removed = [] if incomplete else [json.loads(r) for (r,) in conn.execute(
                 f"SELECT o.record FROM old o LEFT JOIN new n ON {JOIN_ON} "
                 "WHERE n.source IS NULL ORDER BY o.source, o.company, o.source_job_id")]
-            conn.close()
     except SnapshotError as exc:
         raise SystemExit(f"error: {exc}") from exc
 
@@ -157,8 +162,10 @@ def main():
         "current_failures": failures,
         "note": "Disappearance is not proof a vacancy was filled. Removals are suppressed whenever the current run reports a source failure."
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        write_json_new(args.output, output, (args.previous, args.current))
+    except (OSError, ValueError) as exc:
+        p.error(str(exc))
     print(json.dumps(output["summary"], indent=2))
 
 if __name__ == "__main__":

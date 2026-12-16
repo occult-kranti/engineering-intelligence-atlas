@@ -914,7 +914,8 @@
         "officeId": null,
         "role": "CEO assistant",
         "skillPaths": [
-          "skills/agent-research-director/SKILL.md"
+          "skills/agent-research-director/SKILL.md",
+          "skills/donna-session-orchestrator/SKILL.md"
         ],
         "status": "active",
         "updatedAt": "2026-11-21T00:35:51.783699116Z"

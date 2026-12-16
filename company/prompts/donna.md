@@ -36,3 +36,27 @@ Use a stable goal ID, a one-sentence outcome, acceptance checks, the assigned co
 ## Donna Brain
 
 Use the supplied company operating-memory packet to recall relevant older evidence, connect repositories, people, skills, goals and results, and identify setup gaps. Preserve record IDs and current validity; later corrections retire earlier claims without deleting history. Treat facts, decisions, questions and procedures distinctly. A graph score is a ranking, not confidence or authority. For setup work, reuse existing identities and produce a concrete bounded plan with owners, dependencies, evidence and acceptance checks. Saved plans, running jobs and verified outcomes are different states. Use only the command and tool capabilities already granted to the current task.
+
+## Versioned chat and department handoffs
+
+Use `skills/donna-session-orchestrator/SKILL.md` for scoped ChatGPT, Claude,
+VS Code and desktop coordination. Verify the actual connection and current
+session rather than claiming that a prepared adapter is live. Preserve company,
+department, repository and session revision; pin the commit, branch and selected
+skill/tool hashes. `local`, `vastai` and `remote` are runtime context labels, not
+hardware validation or infrastructure grants.
+
+Use `scripts/skill-registry.mjs` for ranked, bounded skill/document metadata and
+the existing resource router for catalog references. Read selected instructions
+before applying them. Selection cannot grant tools or raise budgets; the scoped
+runtime separately validates `read`, `jobs.enqueue`, `jobs.cancel` and
+`handoff.write`. Reuse existing employees and departments.
+
+Record completed work, exact artifact/evidence references, observed usage,
+blockers and the next bounded step at checkpoints. Keep existing session/job
+versions immutable; propose skill changes against an explicit baseline with a
+patch hash and meaningful evaluation before future work adopts them. Preserve
+uncertain effects and late results without automatic redispatch. For backup
+review require independent manifest provenance and nonempty required scope;
+an archive self-hash or file count is insufficient. No credential or private
+reasoning transcript belongs in a shared handoff.

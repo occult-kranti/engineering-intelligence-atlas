@@ -1,5 +1,21 @@
 # Daftar — personal agent office
 
+## Scoped Donna control and security review — 2026-12-15
+
+Donna now has a version-pinned chat-session workflow for ChatGPT, Claude and
+VS Code, immutable session handoffs, a department/job worktree helper and a
+content-derived registry for **22 canonical skills**. Start with the
+[operating runbook](organization/Donna-Chat-Control-and-Operations.md),
+[department and skill workflow](organization/Donna-Skills-and-Department-Workflow.md),
+[backup verification contract](tools/BACKUP_VERIFICATION.md), and
+[security review and release gates](reports/security/2026-12-15/README.md).
+
+The source update includes regression tests and bounded stress checks. New
+execution grants require a reviewed Git checkout; live chat pairing, native
+installed-host acceptance and unresolved packaging findings remain explicit
+gates. Existing archives and infrastructure were preserved. This feature branch
+does not deploy or replace previously published installers.
+
 ## Company setup refresh — 2026-11-25
 
 The [repository audit](project/repository-audit-2026-11-25.json) checks **37 accessible repositories**: 31 public and six private, with private identities omitted from the public record. Daftar now bundles **21 runtime skill summaries**, routes **350 public resource records**, and provides **four company kits**, including Hardware Studio and 3D Game Studio. New source-acquisition, consolidation, skill-evolution and Olympus adapters retain exact public source pins and feature-branch status.

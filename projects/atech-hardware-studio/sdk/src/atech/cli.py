@@ -552,6 +552,9 @@ def _cmd_sim_assets(args: argparse.Namespace) -> int:
     from atech import sim
     from atech.sim.meshes import DEFAULT_TAG
 
+    if args.release_sha256 is not None and args.fetch is None:
+        print("error: --release-sha256 requires --fetch; it does not verify a manually selected --meshes folder.", file=sys.stderr)
+        return 2
     formats = sim.parse_formats(args.format)
     modules = list(args.modules)
     modules_path = Path(args.modules_path).expanduser() if args.modules_path else None
@@ -571,7 +574,8 @@ def _cmd_sim_assets(args: argparse.Namespace) -> int:
         return 2
     try:
         library = sim.mesh_library(
-            Path(args.meshes) if args.meshes else None, args.fetch
+            Path(args.meshes) if args.meshes else None, args.fetch,
+            expected_sha256=args.release_sha256,
         )
         written = sim.export(
             modules, formats, Path(args.out), board_ids=boards, modules_path=modules_path,
@@ -683,7 +687,9 @@ def build_parser() -> argparse.ArgumentParser:
                           "(atechdotdev/atech-module-renders).")
     cad.add_argument("--fetch", nargs="?", const="v1.7", default=None, metavar="TAG",
                      help="Like --meshes, downloading the release with `gh` (private repo; default v1.7; "
-                          "cached in ~/.cache/atech).")
+                          "cached in ~/.cache/atech; requires an independently trusted archive SHA-256).")
+    p_sim.add_argument("--release-sha256", default=None, metavar="SHA256",
+                       help="Separately trusted SHA-256 of the release ZIP for --fetch (or ATECH_RELEASE_SHA256).")
     p_sim.set_defaults(func=_cmd_sim_assets)
 
     # Runtime

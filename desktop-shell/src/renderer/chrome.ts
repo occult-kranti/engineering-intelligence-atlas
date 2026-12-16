@@ -4,6 +4,7 @@ import { buildDonnaTeam, proposeDonnaAction, type DonnaSnapshot, type DonnaInten
 import type { FreeflowFocus, FreeflowSnapshot, SceneNode } from './freeflow/model.js';
 import { mountModelPool, type ModelPoolBridge, type ModelPoolPanel } from './model-pool.js';
 import { mountResourceLibrary } from './resource-library/panel.js';
+import { mountControlSessions, type ControlSessionBridge } from './control-sessions/panel.js';
 import { appendDonnaDraft } from './resource-library/model.js';
 import { mountHardwareWorkbench } from './hardware-workbench.js';
 import { RESOURCE_CATALOG } from './resource-library/catalog.js';
@@ -496,7 +497,7 @@ interface ConfigureCloudRequest {
 }
 interface CloudConnectionResult { ok: boolean; status: CloudConnectionStatus; error?: string }
 
-interface DesktopBridge extends ModelPoolBridge {
+interface DesktopBridge extends ModelPoolBridge, ControlSessionBridge {
   version: number;
   transport?: 'personal-browser' | 'public-preview' | 'cloud-browser';
   openPersonalDashboard?(): Promise<{ok:boolean;url?:string;error?:string}>;
@@ -3807,6 +3808,9 @@ function boot(): void {
   initDonnaBrain();
   initEndlessWorkspace();
   initReferenceRoom();
+  const sessionsHost = document.createElement('div'); sessionsHost.id = 'control-sessions-mount'; $('settings-view').append(sessionsHost);
+  const controlPanel = mountControlSessions(sessionsHost, bridge, () => ({activeCompanyId:officeState?.activeCompanyId,departments:officeState?.departments || []}));
+  window.addEventListener('beforeunload', () => controlPanel.destroy(), {once:true});
   if (!bridge) {
     $('bridge-notice').classList.remove('hidden'); $('core-label').textContent = 'Desktop preview'; $('core-note').textContent = 'Native actions need the desktop app';
     noData($('team-grid'), 'Open the desktop app to load your skill-linked team.'); noData($('project-list'), 'Create and save projects in the installed desktop app.'); noData($('key-rows'), 'Provider credentials are managed by the desktop app’s secure storage.');

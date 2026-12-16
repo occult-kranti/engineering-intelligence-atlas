@@ -86,6 +86,52 @@ its security posture is yours to manage.
 - The bridge is exposed only to the local `file://` chrome page; remote pages
   (online runtime) run in a separate view with **no preload**.
 - Every IPC handler re-validates that the sender is exactly the shell window's
-  webContents on a `file://` top-level frame, and re-validates all inputs.
+  webContents and actual main-frame object on the pinned `chrome.html`
+  document, and re-validates all inputs. Equal frame URLs alone are not
+  sufficient. Chrome navigation to other local files is also blocked.
 - `contextIsolation`, `sandbox`, `webSecurity` are on everywhere; there is no
   TLS certificate bypass anywhere in the codebase.
+
+## File and resource boundaries
+
+Model downloads accept only official HTTPS hosts, including the initial URL,
+and at most five redirects. Each partial response must carry a matching
+`Content-Range`. The reviewed file size is an enforced streaming ceiling;
+oversized chunks are rejected before being written. Bytes on disk are hashed
+before publication, with SHA-256 comparison when the reviewed catalog supplies
+a digest. A size-only entry remains size-only verification.
+
+An in-process reservation and exclusive `.download.lock` prevent simultaneous
+writers from sharing a partial file. Cancellation is checked before fetching,
+during streaming, and before publication. A final file is published without
+overwriting an unexpected existing file. Invalid existing final files are
+preserved for inspection. A process crash may leave a stale lock: it blocks
+reuse and should be removed only after confirming that no download is running.
+
+Model directories, vault files, and job logs reject linked or special files.
+Opened files are checked against their directory entries, and directory
+identities are rechecked after network awaits. The trusted application root's
+parent is chosen by the application. These portable Node checks catch existing
+links and detectable directory changes; they do not provide an OS sandbox
+against a malicious process which can repeatedly replace trusted ancestors or
+modify files as the same user. Platform junction and keychain behavior still
+requires native Windows/macOS testing.
+
+Vault writes use exclusive, unpredictable temporary names and mode `0600`.
+Encrypted blobs are limited to 16 KiB before decryption and metadata to 4 KiB;
+only validated timestamps cross the status API. Credential imports reject
+non-regular files before opening and use nonblocking, no-follow file opening
+where supported. Import content remains limited to 64 KiB.
+
+Provider model discovery refuses redirects, sets a 15-second network deadline,
+limits response data to 2 MiB and 5,000 entries, and bounds model names and
+labels. JSON parser errors are replaced with a fixed message so malformed
+responses cannot echo credential fragments. This covers the discovery adapter;
+generation continues through the provider SDK with automatic retries disabled.
+
+The desktop retains at most 1,000 completed jobs and 64 active jobs. Finished
+jobs cannot be revived by late progress events. New job-log segments rotate at
+1 MiB, keeping the current segment and three previous segments. Previously
+oversized legacy segments age out through the same retention policy. Project
+and office ledgers have separate retention rules. Log field whitelists limit
+structure, not secrets: adapters must sanitize text before logging it.

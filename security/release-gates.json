@@ -1,0 +1,41 @@
+{
+  "schema": "donna-release-gates/v1",
+  "reviewDate": "2026-12-15",
+  "reviewScope": "Source remediation and synthetic testing; no live infrastructure action",
+  "lockfiles": {
+    "desktop-shell/package-lock.json": "2df150320c12a26aba845491c643ce00575a3db315711c1a0026b44f75f52eca",
+    "cloud-workspace/package-lock.json": "0d0e90bd71070a5109376c0387424f6334a2cb9f851e75856f52e08e302ba58f",
+    "site-source/package-lock.json": "c13f1aa7e412b395418100de2d51d6c2b906fe6446bbf6b6cef1c7b13e60a8ca",
+    "design-tools/package-lock.json": "94962fc2af4ba420eaddfa7e6ae32018348e1ac0209b84e53e4a2823536aacd3",
+    "vscode-extension/package-lock.json": "00d3631c290d939279dd761cf448cc9d2c45cbe080b96fdc6c399f18d8ef111d",
+    "android-shell/package-lock.json": "cba33f5b55a1b8f9c564bc0e48577c4f4118f3b4158e8d72e3c6e62a7a67570b",
+    "integrations/heritage-assets/package-lock.json": "c145a358c75ac0bf1de67b3d56e62f6aa42df3968df585f470c85d9143c69768",
+    "native-core/Cargo.lock": "72ac5f1903c4e0d431f3013bf91edf06baa4da66ca39f85019a43d03b2cd8266"
+  },
+  "gates": [
+    {
+      "id": "desktop-packaging-glob",
+      "status": "open",
+      "summary": "glob 7.2.3 in the legacy desktop packaging chain matches GHSA-c6wh-w8c3-cv3g. The callback API cannot be safely replaced with a new major without packaging validation.",
+      "evidence": [
+        "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g"
+      ]
+    },
+    {
+      "id": "windows-vendor-binaries",
+      "status": "open",
+      "summary": "electron-winstaller 5.4.0 and five embedded executable hashes have unresolved mixed VirusTotal reports. These binaries were not executed. A complete antivirus database was unavailable.",
+      "evidence": [
+        "reports/security/2026-12-15/README.md"
+      ]
+    },
+    {
+      "id": "native-and-installed-acceptance",
+      "status": "open",
+      "summary": "Native Rust integration, installed VS Code, packaged Electron/keychain and real viewport acceptance must have passing evidence for the release commit. Confirm compiled/native artifacts match that source; source pins do not attest ignored outputs or already loaded code. Local native tests are blocked by the missing toolchain; DOM checks are not visual acceptance.",
+      "evidence": [
+        ".github/workflows/donna-security.yml"
+      ]
+    }
+  ]
+}

@@ -30,6 +30,7 @@ const EMPTY_SCHEMA = { type: 'object', properties: {}, additionalProperties: fal
 const READ_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const OFFICE_QUERY_SCHEMA = LOCAL_TOOL_DEFINITIONS.find(tool => tool.name === 'office_query').inputSchema;
 const ROUTES = new Set(['GET /v1/status', 'GET /v1/office', 'POST /v1/commands', 'POST /v1/workers', 'POST /v1/models/pull', 'POST /v1/models/cancel', 'POST /v1/models/select', 'POST /v1/creative/assign', 'POST /v1/creative/run', 'POST /v1/creative/cancel']);
+for (const route of ['GET /v1/control', 'POST /v1/control/command', 'POST /v1/control/checkpoint', 'POST /v1/control/revoke']) ROUTES.add(route);
 const MODEL_SCOPE_SCHEMA = { companyId: { type: 'string', pattern: ID_PATTERN.source }, employeeId: { type: 'string', pattern: ID_PATTERN.source } };
 const MODEL_REF_SCHEMA = { type: 'string', enum: ['llama3.2:1b', 'qwen3:4b', 'qwen3:8b'] };
 const CREATIVE_TOOLS = ['blender', 'unreal', 'inkscape', 'ffmpeg', 'adobe-photoshop'];
@@ -40,6 +41,29 @@ const CREATIVE_ID_SCHEMA = { type: 'string', pattern: CREATIVE_ID_PATTERN.source
 const CREATIVE_MUTATION_SCHEMA = { id: CREATIVE_ID_SCHEMA, companyId: CREATIVE_ID_SCHEMA };
 
 export const TOOL_DEFINITIONS = Object.freeze([
+  {
+    name: 'control_status', title: 'Read this Donna control session',
+    description: 'Read the session scope, expiry, immutable code/skill/tool version pins, budget reservation, latest handoff and bounded department job/employee IDs. Counts identify omitted history. Use commandId to inspect a specific older or uncertain command receipt. A session token cannot use owner endpoints. Read this first after every chat handoff. No infrastructure actions.',
+    inputSchema: {type:'object',properties:{commandId:{type:'string',pattern:'^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$'}},additionalProperties:false}, annotations: READ_ANNOTATIONS,
+  },
+  {
+    name: 'control_command', title: 'Submit a scoped Donna job command',
+    description: 'Submit only enqueue_job or cancel_job within this session’s granted company and department. Supply the exact version and stateHash from control_status. Enqueue can incur charges within native and session budgets. Does not enable workers, approve jobs, grant tools, change infrastructure or publish GitHub changes. Keep id and body unchanged after uncertain delivery; inspect status before any replay.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$' }, expectedStateHash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, version: { type: 'object' }, command: { type: 'object', properties: { action: { type: 'string', enum: ['enqueue_job', 'cancel_job'] } }, required: ['action'] } }, required: ['id', 'expectedStateHash', 'version', 'command'], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'control_checkpoint', title: 'Save the next Donna session handoff',
+    description: 'Save a versioned handoff before closing or switching chat clients. Record completed work, evidence, blockers and concrete next steps. Do not include credentials or personal account data. Uses a stable id and current session revision; stale revisions fail instead of overwriting another department or session.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, sessionId: { type: 'string' }, expectedRevision: { type: 'integer', minimum: 1 }, summary: { type: 'string', maxLength: 4000 }, ...Object.fromEntries(['completed', 'nextSteps', 'blockers', 'evidence'].map(key => [key, { type: 'array', maxItems: 24, items: { type: 'string', maxLength: 1000 } }])) }, required: ['id', 'sessionId', 'expectedRevision', 'summary', 'completed', 'nextSteps', 'blockers', 'evidence'], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'control_release', title: 'Release this Donna control session',
+    description: 'Revoke this session’s future requests, or close it after a saved handoff. Revocation does not cancel already dispatched jobs or stop hardware. Use control_command to request an authorized job cancellation first, and inspect its receipt. The owner retains local access.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, expectedRevision: { type: 'integer', minimum: 1 }, close: { type: 'boolean' } }, required: ['id', 'expectedRevision', 'close'], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
   {
     name: 'runtime_status', title: 'Read Daftar runtime status',
     description: 'Use this to inspect the connected headless runtime and worker state. Read only; does not start jobs. Worker errors are represented as a flag; inspect private server logs for details.',
@@ -148,9 +172,9 @@ export function readControlToken(file) {
   let fd;
   try {
     if (fs.lstatSync(file).isSymbolicLink()) throw failure();
-    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
     const stat = fs.fstatSync(fd);
-    if (!stat.isFile() || stat.size < 32 || stat.size > 258 ||
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size < 32 || stat.size > 258 ||
         (process.platform !== 'win32' && ![0o400, 0o600].includes(stat.mode & 0o777))) throw failure();
     const buffer = Buffer.alloc(259);
     const length = fs.readSync(fd, buffer, 0, buffer.length, 0);
@@ -162,7 +186,9 @@ export function readControlToken(file) {
 }
 
 export function loadRuntimeConfig(env = process.env) {
-  return { origin: normalizeRuntimeOrigin(env.DAFTAR_RUNTIME_URL), token: readControlToken(env.DAFTAR_CONTROL_TOKEN_FILE) };
+  const mode = env.DAFTAR_CONTROL_MODE ?? 'owner';
+  if (!['owner','scoped'].includes(mode)) throw new ToolError('DAFTAR_CONTROL_MODE must be owner or scoped.', 'invalid_control_mode');
+  return { origin: normalizeRuntimeOrigin(env.DAFTAR_RUNTIME_URL), token: readControlToken(env.DAFTAR_CONTROL_TOKEN_FILE), mode };
 }
 
 function isObject(value) {
@@ -433,6 +459,21 @@ async function readBoundedJson(response, limit, signal) {
 
 function rejection(status, body) {
   const known = {
+    SESSION_INVALID: 'The session request is invalid. Read control_status and use the current session contract.',
+    SESSION_DENIED: 'The session is expired, revoked, closed or lacks this capability. Ask the local owner to review access.',
+    SESSION_SCOPE: 'Use only this session’s granted company, department and employee or job.',
+    SESSION_REPOSITORY: 'The checkout’s fetch and push repository must match this session. Ask the local owner to reconcile the GitHub account before dispatch.',
+    SESSION_CONFLICT: 'Session evidence changed or this id belongs to another body. Read control_status; preserve the original request id.',
+    SESSION_BUDGET: 'The job exceeds this session’s remaining reserved budget. Read control_status before preparing another job.',
+    SESSION_BUSY: 'The session journal is busy. Inspect pending commands before retrying the same id and body.',
+    SESSION_TIMEOUT: 'The runtime did not settle before the session deadline. Inspect control_status and keep the original command id; a late native outcome may still exist.',
+    SESSION_STORAGE: 'Session evidence could not be verified. Preserve it and have the local owner inspect the private journal.',
+    SESSION_CAPACITY: 'The session history is full. Export and review the existing evidence before opening a new ledger.',
+    SESSION_NOT_FOUND: 'The requested session does not exist in this runtime.',
+    VERSION_CONFLICT: 'The code, skill or tool version changed. A newly reviewed session is required before dispatch.',
+    VERSION_DIRTY: 'Commit the reviewed checkout before granting job enqueue access.',
+    VERSION_UNAVAILABLE: 'A readable versioned checkout is required. Inspect the local runtime installation.',
+    HANDOFF_REQUIRED: 'Save a session handoff before closing this session.',
     CONFLICT: 'The office changed. Read its current state before preparing a new command.',
     REMOTE_RECEIPT_MISMATCH: 'This command ID already belongs to a different command. Inspect the existing result.',
     REMOTE_ACTION_DENIED: 'This operation is reserved for the managed runtime worker.',
@@ -473,6 +514,10 @@ export function createRuntimeClient(config, { fetchImpl = globalThis.fetch, time
       !Number.isSafeInteger(responseLimit) || responseLimit < 1 || responseLimit > RESPONSE_LIMIT) throw new TypeError('Invalid runtime client options');
   return async function request(method, route, body) {
     let scopedRead = false;
+    if(method==='GET'&&route.startsWith('/v1/control?')){
+      const query=new URL(route,origin).searchParams;
+      scopedRead=!route.includes('#')&&[...query.keys()].length===1&&query.getAll('commandId').length===1&&/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(query.get('commandId'));
+    }
     if (method === 'GET' && ['/v1/models?', '/v1/creative?', '/v1/creative/jobs?'].some(prefix => route.startsWith(prefix))) {
       const query = new URL(route, origin).searchParams;
       const job = route.startsWith('/v1/creative/jobs?');
@@ -515,7 +560,7 @@ export function createRuntimeClient(config, { fetchImpl = globalThis.fetch, time
     catch (error) {
       controller.abort();
       const failure = error instanceof ToolError ? error : new ToolError('The runtime could not be reached at its configured origin.', 'runtime_unreachable');
-      if (method === 'POST') throw new ToolError(`${failure.message} No retry was sent. The operation may already have been applied; inspect ${route.startsWith('/v1/creative/') ? 'creative_inventory or creative_job' : 'office_summary or runtime_status'}. Retain the original command id.`, failure.code);
+      if (method === 'POST') throw new ToolError(`${failure.message} No retry was sent. The operation may already have been applied; inspect ${route.startsWith('/v1/control/') ? 'control_status' : route.startsWith('/v1/creative/') ? 'creative_inventory or creative_job' : 'office_summary or runtime_status'}. Retain the original command id.`, failure.code);
       throw failure;
     } finally { clearTimeout(timer); }
   };
@@ -525,6 +570,18 @@ export function createToolHandler({ request }) {
   if (typeof request !== 'function') throw new TypeError('request is required');
   return async (name, args = {}) => {
     switch (name) {
+      case 'control_status': {
+        exactArgs(args, ['commandId']);
+        if(args.commandId!==undefined&&(typeof args.commandId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(args.commandId)))throw new InvalidParams('Use the stable command id recorded in this session.');
+        return request('GET', '/v1/control'+(args.commandId===undefined?'':'?'+new URLSearchParams({commandId:args.commandId})));
+      }
+      case 'control_command': {
+        exactArgs(args, ['id', 'expectedStateHash', 'version', 'command']);
+        if (!isObject(args.command) || !['enqueue_job', 'cancel_job'].includes(args.command.action)) throw new InvalidParams('Only a scoped enqueue_job or cancel_job is exposed.');
+        return request('POST', '/v1/control/command', args);
+      }
+      case 'control_checkpoint': exactArgs(args, ['id', 'sessionId', 'expectedRevision', 'summary', 'completed', 'nextSteps', 'blockers', 'evidence']); return request('POST', '/v1/control/checkpoint', args);
+      case 'control_release': exactArgs(args, ['id', 'expectedRevision', 'close']); return request('POST', '/v1/control/revoke', args);
       case 'runtime_status': {
         exactArgs(args, []);
         const result = await request('GET', '/v1/status');
@@ -606,7 +663,9 @@ function toolResult(data, isError = false) {
   return result;
 }
 
-export function createMessageProcessor({ handleTool }) {
+export function createMessageProcessor({ handleTool, mode = 'owner' }) {
+  if (!['owner','scoped'].includes(mode)) throw new TypeError('Invalid control mode');
+  const definitions = mode === 'scoped' ? TOOL_DEFINITIONS.filter(tool=>tool.name.startsWith('control_')) : TOOL_DEFINITIONS;
   let initialized = false;
   return async line => {
     let message;
@@ -622,18 +681,18 @@ export function createMessageProcessor({ handleTool }) {
       return { jsonrpc: '2.0', id, result: {
         protocolVersion: PROTOCOL_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {} }, serverInfo: SERVER_INFO,
-        instructions: 'Owner-only Daftar runtime. Read office_summary or office_query for stateHash before office_command. Keep each command id stable. Do not retry uncertain mutations automatically. Worker enable may dispatch paid authorized jobs. Tools expose metadata only; local artifact paths, credentials, and leases are unavailable.',
+        instructions: mode === 'scoped' ? 'Scoped Donna session. Read control_status first for the current state hash, immutable version pins, allowed scope and saved handoff. Keep command ids stable after uncertain delivery. Save control_checkpoint before control_release. This bridge cannot grant tools, approve work, enable workers, publish GitHub changes or change infrastructure.' : 'Owner-only Daftar runtime. Read office_summary or office_query for stateHash before office_command. Keep each command id stable. Do not retry uncertain mutations automatically. Worker enable may dispatch paid authorized jobs. Tools expose metadata only; local artifact paths, credentials, and leases are unavailable.',
       } };
     }
     if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
     if (!initialized) return rpcError(id, -32002, 'Server not initialized');
     if (method === 'tools/list') {
       if (params !== undefined && (!isObject(params) || Object.keys(params).some(key => key !== '_meta'))) return rpcError(id, -32602, 'tools/list has no pagination');
-      return { jsonrpc: '2.0', id, result: { tools: TOOL_DEFINITIONS } };
+      return { jsonrpc: '2.0', id, result: { tools: definitions } };
     }
     if (method !== 'tools/call') return rpcError(id, -32601, 'Method not found');
     if (!isObject(params) || typeof params.name !== 'string' || (params.arguments !== undefined && !isObject(params.arguments))) return rpcError(id, -32602, 'Invalid tool call');
-    if (!TOOL_DEFINITIONS.some(tool => tool.name === params.name)) return rpcError(id, -32602, 'Unknown tool');
+    if (!definitions.some(tool => tool.name === params.name)) return rpcError(id, -32602, 'Unknown tool for this control mode');
     try {
       return { jsonrpc: '2.0', id, result: toolResult(await handleTool(params.name, params.arguments ?? {})) };
     } catch (error) {
@@ -645,8 +704,8 @@ export function createMessageProcessor({ handleTool }) {
 }
 
 /** MCP stdio uses one UTF-8 JSON-RPC message per line, not Content-Length. */
-export function startServer({ stdin = process.stdin, stdout = process.stdout, handleTool } = {}) {
-  const processLine = createMessageProcessor({ handleTool });
+export function startServer({ stdin = process.stdin, stdout = process.stdout, handleTool, mode = 'owner' } = {}) {
+  const processLine = createMessageProcessor({ handleTool, mode });
   let buffer = ''; let discarding = false; let pending = 0; let chain = Promise.resolve();
   let finish;
   const done = new Promise(resolveDone => { finish = resolveDone; });
@@ -691,8 +750,9 @@ export function startServer({ stdin = process.stdin, stdout = process.stdout, ha
 }
 
 export function main() {
-  const request = createRuntimeClient(loadRuntimeConfig());
-  return startServer({ handleTool: createToolHandler({ request }) });
+  const config = loadRuntimeConfig();
+  const request = createRuntimeClient(config);
+  return startServer({ handleTool: createToolHandler({ request }), mode: config.mode });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

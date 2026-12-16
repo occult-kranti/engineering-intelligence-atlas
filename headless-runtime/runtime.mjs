@@ -41,7 +41,7 @@ function unwrap(result) {
 
 /** Injectable controller; persistent command idempotency belongs to the Rust core. */
 export class RuntimeController {
-  constructor({ office, worker, projectSnapshot, stateHash, modelPool, cloudSync, creativeTools, capabilities = {} }) {
+  constructor({ office, worker, projectSnapshot, stateHash, modelPool, cloudSync, creativeTools, controlSessions, capabilities = {} }) {
     this.office = office;
     this.worker = worker;
     this.projectSnapshot = projectSnapshot;
@@ -50,6 +50,7 @@ export class RuntimeController {
     this.modelPool = modelPool;
     this.cloudSync = cloudSync;
     this.creativeTools = creativeTools;
+    this.controlSessions = controlSessions;
     this.singleRun = null;
     this.closing = null;
   }
@@ -178,6 +179,7 @@ export function createRuntime(options = {}) {
       ...require(path.join(dist, 'providers.js')),
       ...require(path.join(dist, 'ollama.js')),
       ...require(path.join(dist, 'modelPool.js')),
+      ...require(path.join(dist, 'controlSessions.js')),
       ...require(path.join(dist, 'cloudSync.js')),
     };
   } catch {
@@ -247,6 +249,7 @@ export function createRuntime(options = {}) {
     office.startObserving();
     cloudSync.start();
     return new RuntimeController({ office, worker, modelPool, cloudSync, creativeTools,
+      controlSessions: new modules.ControlSessions({ directory: path.join(dataDir, 'control-sessions'), repoRoot }),
       projectSnapshot: modules.cloudSnapshot, stateHash: modules.syncStateHash,
       capabilities: { providerAdapters: ['openai', 'anthropic', 'ollama-loopback'],
         configuredProviders: ['openai', 'anthropic'].filter(provider => !!secrets[provider]),

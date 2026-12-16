@@ -7,10 +7,16 @@
 import type { OfficeCommand, OfficeResult, OfficeWorkerStatus } from './office';
 import type { CloudConnectionResult, CloudConnectionStatus, ConfigureCloudRequest } from './cloud';
 import type { ModelScope, ModelPullInput, ModelCancelInput, ModelSelectInput, ModelPoolResult } from './model-pool';
+import type { ControlSessionInput, ControlSessionResult, SessionCheckpoint } from './control-session';
 
 export const BRIDGE_VERSION = 3 as const;
 
 export const CHANNELS = {
+  controlSessionSnapshot: 'desktop:control:snapshot',
+  openControlSession: 'desktop:control:open',
+  checkpointControlSession: 'desktop:control:checkpoint',
+  revokeControlSession: 'desktop:control:revoke',
+  copyControlSessionConnection: 'desktop:control:copy-connection',
   openPersonalDashboard: 'desktop:open-personal-dashboard',
   copyEditorPairing: 'desktop:copy-editor-pairing',
   cloudStatus: 'desktop:cloud:status',
@@ -467,6 +473,11 @@ export interface UpdateCompanyTaskRequest { id: string; status: CompanyTaskStatu
 
 /** The versioned bridge exposed to local file:// launcher content only. */
 export interface DesktopBridge {
+  controlSessionSnapshot?(): Promise<ControlSessionResult>;
+  openControlSession?(input: ControlSessionInput): Promise<ControlSessionResult>;
+  checkpointControlSession?(input: SessionCheckpoint): Promise<ControlSessionResult>;
+  revokeControlSession?(input: {id: string; expectedRevision: number; close: boolean}): Promise<ControlSessionResult>;
+  copyControlSessionConnection?(id: string): Promise<{ok: boolean; error?: string}>;
   modelPoolSnapshot?(request: ModelScope): Promise<ModelPoolResult>;
   modelPoolRequest?(request: ModelPullInput): Promise<ModelPoolResult>;
   modelPoolCancel?(request: ModelCancelInput): Promise<ModelPoolResult>;

@@ -4,8 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export interface DashboardOptions { rendererRoot: string; dispatch: (method: string, args: unknown[]) => Promise<unknown> | unknown }
-const STATIC_ASSETS = ['chrome.html','chrome.css','chrome.js','browser-bridge.js','studio-tokens.css','office-signals.js','freeflow.css','model-pool.js',
-  ...['camera','layout','model','threads','scene','controls','a11y-list','inspector','studio','intake','staffing-plan','manage'].map(n=>`freeflow/${n}.js`)];
+export const STATIC_ASSETS = Object.freeze(['chrome.html','chrome.css','chrome.js','browser-bridge.js','studio-tokens.css','office-signals.js','freeflow.css','model-pool.js',
+  'canvas-craft.css','hardware-workbench.css','hardware-workbench.js','resource-library.css','control-sessions/panel.js',
+  ...['camera','layout','model','threads','scene','controls','a11y-list','inspector','studio','canvas-workspace','donna-team','member','universe','workspace','intake','staffing-plan','manage'].map(n=>`freeflow/${n}.js`),
+  ...['core.js','graphMemory.js','model.js','office-types.js','panel.js','panel.css'].map(n=>`brain/${n}`),
+  ...['budget','catalog','model','panel'].map(n=>`resource-library/${n}.js`),
+  ...['index.html','studio.css','studio.mjs','core.mjs','assets/reference-observatory.html','vendor/three.module.min.js','vendor/THREE-LICENSE','README.md','LICENSE','VALIDATION.md'].map(n=>`studios/threejs/${n}`)]);
 /** Explicit manifest: only these compiled renderer files are ever served. */
 const ALLOWED_FILES: Record<string,string> = Object.freeze({'/':'chrome.html',...Object.fromEntries(STATIC_ASSETS.map(f=>['/'+f,f]))});
 const has = (o:object,k:string)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -68,15 +72,25 @@ export class PersonalDashboardServer {
     if(unsafeRawPath){res.writeHead(400);res.end('Invalid path');return;}
     const url=new URL(rawTarget,this.origin);this.expire();
     if(req.method==='GET'&&has(ALLOWED_FILES,url.pathname)){
-      const file=ALLOWED_FILES[url.pathname]!;res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8');
+      const file=ALLOWED_FILES[url.pathname]!;res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':/\.m?js$/.test(file)?'text/javascript; charset=utf-8':'text/plain; charset=utf-8');
       let bytes:Buffer;
       try{
         const base=await fs.promises.realpath(this.options.rendererRoot);
         const real=await fs.promises.realpath(path.join(this.options.rendererRoot,file));
         if(real!==base&&!real.startsWith(base+path.sep)){res.removeHeader('Content-Type');res.writeHead(404);res.end('Not found');return;}
-        bytes=await fs.promises.readFile(real);
+        const handle=await fs.promises.open(real,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+        try {
+          const before=await handle.stat();
+          if(!before.isFile()||before.size>8*1024*1024){res.removeHeader('Content-Type');res.writeHead(404);res.end('Not found');return;}
+          const buffer=Buffer.alloc(before.size+1);
+          let length=0;
+          while(length<buffer.length){const read=await handle.read(buffer,length,buffer.length-length,length);if(!read.bytesRead)break;length+=read.bytesRead;}
+          const after=await handle.stat();
+          if(length!==before.size||after.size!==before.size||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs)throw new Error('Renderer asset changed while reading');
+          bytes=buffer.subarray(0,length);
+        } finally { await handle.close(); }
       }catch(e){if((e as NodeJS.ErrnoException)?.code==='ENOENT'||(e as NodeJS.ErrnoException)?.code==='ENOTDIR'||(e as NodeJS.ErrnoException)?.code==='EISDIR'){res.removeHeader('Content-Type');res.writeHead(404);res.end('Not found');return;}throw e;}
-      res.end(file.endsWith('.html') ? bytes.toString('utf8').replace('</head>', '<meta name="atlas-personal-dashboard" content="1"></head>') : bytes);return;
+      res.end(file==='chrome.html' ? bytes.toString('utf8').replace('</head>', '<meta name="atlas-personal-dashboard" content="1"></head>') : bytes);return;
     }
     if(req.method!=='POST'||req.headers.origin!==this.origin||!req.headers['content-type']?.startsWith('application/json')){res.writeHead(403);res.end('Origin and JSON request required');return;}
     let data:any;try{data=await this.body(req);}catch{res.writeHead(400);res.end('Invalid request');return;}

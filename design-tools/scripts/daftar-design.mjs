@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const expectedVersion = '0.16.0';
+const expectedVersion = '0.18.0';
 const maxInputBytes = 20 * 1024 * 1024;
 const maxOutputBytes = 40 * 1024 * 1024;
 const timeoutMs = 45_000;
