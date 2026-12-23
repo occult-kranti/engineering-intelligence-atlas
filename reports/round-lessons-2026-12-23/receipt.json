@@ -1,0 +1,567 @@
+{
+  "schemaVersion": 1,
+  "roundId": "round-lessons-2026-12-23",
+  "date": "2026-12-23",
+  "owner": "Moderator of the reviewed rounds. Draft by a subagent of the moderator.",
+  "skill": "round-based-skill-evolution",
+  "kind": "structural repair, no measured change in agent performance",
+  "inputs": {
+    "repositoryCommit": "239331a481a727ad48ffb35499a7f6bff12e448a",
+    "privateRecords": {
+      "what": "187 round records of a private browser game, held by its owner and not published",
+      "files": 6,
+      "sha256": "712e53ee74fc332e8a0286964041ebe3b028abb8166e2b1dedb66369605b5b07",
+      "howHashed": "the record files joined in the order of their names"
+    }
+  },
+  "observedProblems": [
+    {
+      "id": "P1",
+      "problem": "A long run followed a visual direction that nobody had confirmed with the owner.",
+      "impact": "148 rounds ran before the owner rejected it. About 40 results were made again in 24 rounds.",
+      "alternativeExplanation": "The owner may have changed their mind. The reference given before the run already showed the look they asked for later, so this is less likely. It can not be ruled out from the records."
+    },
+    {
+      "id": "P2",
+      "problem": "Seats fell silent or answered late.",
+      "impact": "19 of 931 requests. One role was never tried, and two rounds had a single reviewer left.",
+      "alternativeExplanation": "Interruptions explain 17 of the 19. For the other two the cause is unknown."
+    },
+    {
+      "id": "P3",
+      "problem": "Marks of usefulness did not tell seats apart.",
+      "impact": "359 of 568 marks are the highest one, so choices between roles rest on ranks and reasons.",
+      "alternativeExplanation": "The seats may have been about equally good. The reasons in the records speak for real differences in single rounds."
+    },
+    {
+      "id": "P4",
+      "problem": "Roles sat in rounds outside their subject or asked for work of another team.",
+      "impact": "Lower ranks in those rounds. 32 of 190 unbuilt asks belonged to another team.",
+      "alternativeExplanation": "Small samples and changing partners on the panel could explain part of it."
+    },
+    {
+      "id": "P5",
+      "problem": "The last fix of a round was not seen by a reviewer.",
+      "impact": "64 of 187 records say so.",
+      "alternativeExplanation": "None found."
+    }
+  ],
+  "amendments": [
+    {
+      "path": "skills/round-based-skill-evolution/SKILL.md",
+      "sha256Before": "1780c9220f7c24c9f2d1f26400372e11ed7a0564b75b66d84921b5307befb2df",
+      "sha256After": "9ed13e04798418cab22fdb2a0e7df86b5a16ea83e30d786c0850e99302aeaa39",
+      "change": "Description names long production runs with a review panel. New short section that points to the reference and names three required parts."
+    },
+    {
+      "path": "skills/round-based-skill-evolution/references/reviewed_rounds.md",
+      "sha256Before": null,
+      "sha256After": "5fa75bb7909223a907bbe603508d7c8c506251e301900c90e9d95d3744bd96e0",
+      "change": "New reference: thirteen working rules for rounds with a panel, and what a good ask has."
+    },
+    {
+      "path": "skills/spatial-3d-production-engineering/SKILL.md",
+      "sha256Before": "977eefa759b53833d8f0ba1b01fe2ba6cdb45375dd827e9c11998d74a0352c9f",
+      "sha256After": "94a961b2c3880200c1eba52295282ec2861a67322ca88dd56f17ca5edd995e91",
+      "change": "New short section: the owner confirms the visual direction before a long run, one direction file, a test that reads shader text."
+    },
+    {
+      "path": "company/company-kits/threejs-game-studio/README.md",
+      "sha256Before": "ea61fcb546ce69d18f2ee22e4ecbe1e1295dd559847f00c19cae6c276e997b2c",
+      "sha256After": "4afa715284c8a2f0170c4a8596c64147479d0cbb377ebcc54b03b459cfb15cbf",
+      "change": "New short section that ties the direction check and the shader test to steps 2 and 5."
+    },
+    {
+      "path": "integrations/opencode-game-studios/README.md",
+      "sha256Before": "19de42ab03b4364720ab741f85a7c76935165f097e7c89ba5e2cfb4c9c1721fd",
+      "sha256After": "b663c6602c7e5ea767223bf1fd865a22eb3584bfa5cf606d85b39f8482e75f0d",
+      "change": "One paragraph: an approval inside the pinned pack is a peer review and not the owner's yes. The pinned files are unchanged."
+    },
+    {
+      "path": "roles/real-time-3d-webxr-engineer/README.md",
+      "sha256Before": "9fa384f3cfba13be1e85eaa733e07a31de8d8dcfb270fd1219753518850734a6",
+      "sha256After": "ada912984425c5a1ee07cd80dc5944f9e30fe134c27c932eb6d9e7dd075adbc4",
+      "change": "New section \"Working as a reviewer in rounds\": its own subject, costs with numbers, how to keep and leave a seat."
+    },
+    {
+      "path": "roles/technical-artist/README.md",
+      "sha256Before": "d2bf427f56856a27cd59653829ddd0c7d8f1f968a3c813b778d9995457bcbc20",
+      "sha256After": "777bc57c882d62e0466f22ca07a356e94abb8a7ff27147e9f9a7a23935e4075a",
+      "change": "New section \"Working as a reviewer in rounds\": stay inside the team's files, say what you see before the cause."
+    },
+    {
+      "path": "roles/blender-3d-designer/README.md",
+      "sha256Before": "083b41c51d4a6f48775b56cc72c2d1441ae5584d15b13ede22bbac29e85b01d9",
+      "sha256After": "72bbb8cc2641798bf0e0b39227f3581b553f64a6a49cf774e1d093f912ba489a",
+      "change": "New section \"Working as a reviewer in rounds\": price each ask, share the subject with a historian."
+    },
+    {
+      "path": "roles/computational-geometer-applied-mathematician/README.md",
+      "sha256Before": "27351beef1a9710297e62999b0d8a6c5a8258e5820806a73f94d9193ef39e7f5",
+      "sha256After": "aad4948fcf0b68d17db5d29ed1355f7d801cc48eb7ec9c5a42a076e7c1305f14",
+      "change": "New section \"Working as a reviewer in rounds\": say what a viewer sees, check against the scene."
+    },
+    {
+      "path": "roles/game-ui-ux-designer/README.md",
+      "sha256Before": "c196a2fd756fafc3a66fe176bc3de7ac9775a51d330c01fd2e319e6642ab3a45",
+      "sha256After": "8b74b6d67e4316c2078408556907f5afee82e68e2640b9c9e924ab62d7882062",
+      "change": "New section \"Working as a reviewer in rounds\": seat for pages, signs and words."
+    },
+    {
+      "path": "roles/gameplay-engineer/README.md",
+      "sha256Before": "0cc27891b923fb4790410863ed0440addf815b9b812c8339da3e9e1798356871",
+      "sha256After": "9e834796319a8a27d6721d1186ac0265fcc265e1995f65e7b2b114549730322b",
+      "change": "New section \"Working as a reviewer in rounds\": seat for time, aim and state, newest request first."
+    },
+    {
+      "path": "roles/systems-economy-designer/README.md",
+      "sha256Before": "037c3a0cb627834749e6faf74c32657d93bac129284eeeba6769a0730eead6bc",
+      "sha256After": "ee0b8295b03543ef7848d64d9f5d804b54e93eeb5fbef73aeafc2a990d95c418",
+      "change": "New section \"Working as a reviewer in rounds\": one rule change with its expected number and test."
+    }
+  ],
+  "generatedByScript": {
+    "command": "python3 scripts/sync-skills.py --write",
+    "files": [
+      {
+        "path": "company/skill-briefs.json",
+        "sha256Before": "86d2a7fc144c559224f2ac4373e96b9033fa58e69456b4b1bf504f0608e5d1f8",
+        "sha256After": "a48eae1f825f468a87c5bc0fce6fb29f11a6d22f90b86ebdf3e2eaa4e4183426"
+      },
+      {
+        "path": "skills/round-based-skill-evolution.skill",
+        "sha256Before": "0eece61de4261bb6cf5b244c10ca151704c2384fd2dae6b9e1a275d1ce8c34b2",
+        "sha256After": "1428f9f46a2cca9e0cf4760cc6559ef1a1c4f626dafcef9b2b209e58f88fff4e"
+      },
+      {
+        "path": "skills/spatial-3d-production-engineering.skill",
+        "sha256Before": "410f2f1703e6a4aeab01c1e596893056eafcdf6c801670a954a0c15ea00291f4",
+        "sha256After": "c9426c41969a8e89847088ff663b4b8588e70aabec42312956c7236f9d79f70a"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "check": "python3 scripts/sync-skills.py --check",
+      "main": "passed",
+      "branch": "passed after --write regenerated three files"
+    },
+    {
+      "check": "python3 -m unittest scripts/test_sync_skills.py",
+      "main": "9 of 9",
+      "branch": "9 of 9"
+    },
+    {
+      "check": "python3 scripts/sync-resource-projections.py",
+      "main": "passed",
+      "branch": "passed"
+    },
+    {
+      "check": "node scripts/resource-router.mjs --check",
+      "main": "passed",
+      "branch": "passed"
+    },
+    {
+      "check": "node scripts/resource-router.mjs --check-atlas",
+      "main": "passed",
+      "branch": "passed"
+    },
+    {
+      "check": "node --test scripts/resource-router.test.mjs",
+      "main": "15 of 15",
+      "branch": "15 of 15"
+    },
+    {
+      "check": "node --test tools/atlas-mcp.test.mjs",
+      "main": "31 of 31",
+      "branch": "31 of 31"
+    },
+    {
+      "check": "python3 integrations/opencode-game-studios/sync_resources.py --check",
+      "main": "verified",
+      "branch": "verified"
+    },
+    {
+      "check": "python3 -m unittest discover -s integrations/opencode-game-studios -p \"test_*.py\"",
+      "main": "17 of 17",
+      "branch": "17 of 17"
+    },
+    {
+      "check": "node --test projects/threejs-game-studio/tests/core.test.mjs",
+      "main": "18 of 18",
+      "branch": "18 of 18"
+    },
+    {
+      "check": "node --test scripts/static-build-lib.test.mjs",
+      "main": "3 of 3",
+      "branch": "3 of 3"
+    },
+    {
+      "check": "python3 -m unittest test_evaluation_gate.py, in skills/agent-research-director/scripts",
+      "main": "33 of 33",
+      "branch": "33 of 33"
+    },
+    {
+      "check": "Relative links of all changed Markdown files, by a small script of the author, because the repository has no link check",
+      "main": "not run on main",
+      "branch": "73 links, 0 broken"
+    }
+  ],
+  "notRunOrFailedBefore": [
+    {
+      "check": "node --test scripts/test-company-kits.mjs",
+      "state": "1 of 12 pass on main and on this branch. The other 11 need the native core binary, which is not built here."
+    },
+    {
+      "check": "node --test scripts/refresh-company-setup.test.mjs and scripts/reconcile-company-hierarchy.test.mjs",
+      "state": "Fail on main and on this branch in the same way. They need the desktop build, which is missing here."
+    },
+    {
+      "check": "python3 -m unittest scripts/test_prepare_portfolio.py scripts/test_personal_workspace.py scripts/test_index_github_applications.py",
+      "state": "18 tests, one error, the same on main and on this branch."
+    },
+    {
+      "check": "node scripts/validate-research-memory.mjs",
+      "state": "Needs a package that is not installed here."
+    },
+    {
+      "check": "python3 scripts/sync-company-studios.py --check",
+      "state": "Reports the preview copy as missing on main already. No source of that copy was changed."
+    },
+    {
+      "check": "node scripts/build-static.mjs and node scripts/check-static.mjs",
+      "state": "Not run. The packages of the site are not installed here. The committed build in docs/ records a digest of its inputs, and the folder company/ is one of them. So that digest is out of date on this branch until the site is built again. The Pages workflow builds it."
+    },
+    {
+      "check": "Browser, desktop, Android and MySQL checks of the workflows",
+      "state": "Not run."
+    }
+  ],
+  "rawEvidence": "Private. The owner of the game holds the records. The counts in this folder can be made again from them only there.",
+  "independentReview": {
+    "state": "not done",
+    "needed": "A reviewer who did not write this should use the new text on a real round, without being told what is expected."
+  },
+  "decision": {
+    "proposed": "accepted_with_limits",
+    "final": "open until the moderator and an independent reviewer have read it"
+  },
+  "limitations": [
+    "One project, no control group.",
+    "Leads judged the asks that they had to build.",
+    "No agent has used the new text yet.",
+    "The counts of named asks come from a word search.",
+    "Several roles have five rounds or fewer."
+  ],
+  "nextAction": "Try the direction check and the marks with one reason in the next batch of rounds, then compare the records with these.",
+  "roles": {
+    "Quality Reviewer": {
+      "answered": 106,
+      "asks": 357,
+      "taken": 328,
+      "part": 3,
+      "later": 13,
+      "declined": 13,
+      "rounds": 106,
+      "meanRankInPanelsOfThree": 2.09,
+      "rankedRounds": 87,
+      "meanUseful": 2.59,
+      "named": 34,
+      "decision": "keep"
+    },
+    "Technical Artist": {
+      "answered": 69,
+      "asks": 248,
+      "taken": 211,
+      "part": 14,
+      "later": 9,
+      "declined": 14,
+      "rounds": 69,
+      "meanRankInPanelsOfThree": 2.05,
+      "rankedRounds": 65,
+      "meanUseful": 2.55,
+      "named": 18,
+      "decision": "amend"
+    },
+    "Game / Creative Director": {
+      "answered": 67,
+      "asks": 256,
+      "taken": 233,
+      "part": 3,
+      "later": 11,
+      "declined": 9,
+      "rounds": 67,
+      "meanRankInPanelsOfThree": 1.84,
+      "rankedRounds": 57,
+      "meanUseful": 2.67,
+      "named": 12,
+      "decision": "keep"
+    },
+    "Game QA / Playtest Engineer": {
+      "answered": 57,
+      "asks": 227,
+      "taken": 196,
+      "part": 7,
+      "later": 8,
+      "declined": 16,
+      "rounds": 57,
+      "meanRankInPanelsOfThree": 2.0,
+      "rankedRounds": 47,
+      "meanUseful": 2.74,
+      "named": 25,
+      "decision": "keep"
+    },
+    "Player / Games User Researcher": {
+      "answered": 52,
+      "asks": 211,
+      "taken": 176,
+      "part": 9,
+      "later": 6,
+      "declined": 20,
+      "rounds": 53,
+      "meanRankInPanelsOfThree": 1.86,
+      "rankedRounds": 42,
+      "meanUseful": 2.71,
+      "named": 23,
+      "decision": "keep"
+    },
+    "Level / Mission Designer": {
+      "answered": 31,
+      "asks": 100,
+      "taken": 89,
+      "part": 4,
+      "later": 3,
+      "declined": 4,
+      "rounds": 32,
+      "meanRankInPanelsOfThree": 1.62,
+      "rankedRounds": 24,
+      "meanUseful": 2.74,
+      "named": 22,
+      "decision": "keep"
+    },
+    "Blender / 3D Designer": {
+      "answered": 26,
+      "asks": 80,
+      "taken": 73,
+      "part": 0,
+      "later": 2,
+      "declined": 5,
+      "rounds": 26,
+      "meanRankInPanelsOfThree": 2.33,
+      "rankedRounds": 21,
+      "meanUseful": 2.46,
+      "named": 6,
+      "decision": "amend"
+    },
+    "Gameplay Engineer": {
+      "answered": 25,
+      "asks": 103,
+      "taken": 86,
+      "part": 5,
+      "later": 3,
+      "declined": 9,
+      "rounds": 25,
+      "meanRankInPanelsOfThree": 2.08,
+      "rankedRounds": 25,
+      "meanUseful": 2.44,
+      "named": 13,
+      "decision": "amend"
+    },
+    "Architectural Historian / Researcher": {
+      "answered": 24,
+      "asks": 86,
+      "taken": 80,
+      "part": 0,
+      "later": 1,
+      "declined": 5,
+      "rounds": 24,
+      "meanRankInPanelsOfThree": 1.77,
+      "rankedRounds": 22,
+      "meanUseful": 2.75,
+      "named": 6,
+      "decision": "keep"
+    },
+    "Simulation / Animation / Pipeline Technical Director": {
+      "answered": 20,
+      "asks": 73,
+      "taken": 63,
+      "part": 1,
+      "later": 8,
+      "declined": 1,
+      "rounds": 20,
+      "meanRankInPanelsOfThree": 1.67,
+      "rankedRounds": 15,
+      "meanUseful": 2.85,
+      "named": 7,
+      "decision": "keep"
+    },
+    "Game UI/UX Designer": {
+      "answered": 20,
+      "asks": 82,
+      "taken": 76,
+      "part": 2,
+      "later": 0,
+      "declined": 4,
+      "rounds": 20,
+      "meanRankInPanelsOfThree": 2.2,
+      "rankedRounds": 20,
+      "meanUseful": 2.4,
+      "named": 6,
+      "decision": "amend"
+    },
+    "Acceptance Reviewer": {
+      "answered": 15,
+      "asks": 60,
+      "taken": 51,
+      "part": 5,
+      "later": 3,
+      "declined": 1,
+      "rounds": 15,
+      "meanRankInPanelsOfThree": 2.2,
+      "rankedRounds": 15,
+      "meanUseful": 2.6,
+      "named": 11,
+      "decision": "keep"
+    },
+    "Game Designer": {
+      "answered": 8,
+      "asks": 28,
+      "taken": 23,
+      "part": 0,
+      "later": 2,
+      "declined": 3,
+      "rounds": 8,
+      "meanRankInPanelsOfThree": 2.17,
+      "rankedRounds": 6,
+      "meanUseful": 2.75,
+      "named": 3,
+      "decision": "keep"
+    },
+    "Seat for painted surfaces": {
+      "answered": 8,
+      "asks": 35,
+      "taken": 34,
+      "part": 0,
+      "later": 1,
+      "declined": 0,
+      "rounds": 8,
+      "meanRankInPanelsOfThree": 1.75,
+      "rankedRounds": 8,
+      "meanUseful": 2.62,
+      "named": 0,
+      "decision": "no charter"
+    },
+    "Computational Geometer / Applied Mathematician": {
+      "answered": 7,
+      "asks": 14,
+      "taken": 11,
+      "part": 0,
+      "later": 0,
+      "declined": 3,
+      "rounds": 7,
+      "meanRankInPanelsOfThree": 2.2,
+      "rankedRounds": 5,
+      "meanUseful": 2.43,
+      "named": 2,
+      "decision": "amend"
+    },
+    "Research Scientist": {
+      "answered": 5,
+      "asks": 15,
+      "taken": 15,
+      "part": 0,
+      "later": 0,
+      "declined": 0,
+      "rounds": 5,
+      "meanRankInPanelsOfThree": null,
+      "rankedRounds": 0,
+      "meanUseful": 3.0,
+      "named": 0,
+      "decision": "keep, thin record"
+    },
+    "Performance Engineer": {
+      "answered": 5,
+      "asks": 15,
+      "taken": 10,
+      "part": 0,
+      "later": 1,
+      "declined": 4,
+      "rounds": 5,
+      "meanRankInPanelsOfThree": null,
+      "rankedRounds": 0,
+      "meanUseful": 2.6,
+      "named": 1,
+      "decision": "keep, watch"
+    },
+    "Real-time 3D / WebXR Engineer": {
+      "answered": 1,
+      "asks": 3,
+      "taken": 3,
+      "part": 0,
+      "later": 0,
+      "declined": 0,
+      "rounds": 5,
+      "meanRankInPanelsOfThree": 2.0,
+      "rankedRounds": 1,
+      "meanUseful": 2.0,
+      "named": 1,
+      "decision": "amend"
+    },
+    "Product Psychology / Behavioral Design Lead": {
+      "answered": 5,
+      "asks": 22,
+      "taken": 21,
+      "part": 0,
+      "later": 1,
+      "declined": 0,
+      "rounds": 5,
+      "meanRankInPanelsOfThree": null,
+      "rankedRounds": 0,
+      "meanUseful": 2.8,
+      "named": 0,
+      "decision": "keep, thin record"
+    },
+    "Systems / Economy Designer": {
+      "answered": 5,
+      "asks": 19,
+      "taken": 14,
+      "part": 0,
+      "later": 0,
+      "declined": 5,
+      "rounds": 5,
+      "meanRankInPanelsOfThree": 2.33,
+      "rankedRounds": 3,
+      "meanUseful": 2.4,
+      "named": 1,
+      "decision": "amend"
+    },
+    "Engine / Graphics Programmer": {
+      "answered": 4,
+      "asks": 10,
+      "taken": 9,
+      "part": 0,
+      "later": 1,
+      "declined": 0,
+      "rounds": 4,
+      "meanRankInPanelsOfThree": null,
+      "rankedRounds": 0,
+      "meanUseful": 2.5,
+      "named": 1,
+      "decision": "keep, thin record"
+    },
+    "Technical Game Designer": {
+      "answered": 2,
+      "asks": 5,
+      "taken": 4,
+      "part": 0,
+      "later": 1,
+      "declined": 0,
+      "rounds": 2,
+      "meanRankInPanelsOfThree": null,
+      "rankedRounds": 0,
+      "meanUseful": 3.0,
+      "named": 0,
+      "decision": "keep, thin record"
+    }
+  }
+}
