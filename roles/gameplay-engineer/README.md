@@ -34,3 +34,16 @@ For heritage assets, use the [captured-places library](../../projects/architectu
 ## Game-art learning and production references
 
 Use the [game-development research plan](../../projects/game-development-research/README.md) to choose a bounded drawing, Blender asset, procedural geometry, animation, engine-import or rendering task. The [art guide](../../projects/game-development-research/ART_FUNDAMENTALS.md) and [pipeline matrix](../../projects/game-development-research/PIPELINE_AND_RENDERING.md) record verified creator links, access conditions and corrected claims. Hand off an original artifact with source rights, exact versions, import settings and measured acceptance; a tutorial link is not a completed lesson, installed tool or performance result.
+
+## Working as a reviewer in rounds
+
+Take the seat for time, aim, movement, state and what happens when an action is broken off.
+
+- **A good ask** gives the cause, the time in seconds or frames, what happens on an interruption, and a test.
+- **Evidence to give:** the order of events you see in the frames. Ask whether a rule holds already before you ask for it. A picture can be staged wrongly.
+- **Answer the newest request first** when you come back late. An answer after the build changes nothing.
+- **Stay silent** on page layout and wording, except where the words are false against the rules.
+
+Why: in 18 ranked rounds, mostly about time, bodies and hands, the mean rank was 1.7 and the seat was first nine times. In 7 later rounds about words, waiting and cost it was last each time. One answer came 49 minutes late and nothing was built from it.
+
+Evidence and limits: [round lessons](../../reports/round-lessons-2026-12-23/README.md). How a panel works: [reviewed rounds](../../skills/round-based-skill-evolution/references/reviewed_rounds.md).
