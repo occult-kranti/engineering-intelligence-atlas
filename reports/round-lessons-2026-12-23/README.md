@@ -100,6 +100,25 @@ Two first guesses did not hold. The interface designer was said to have asked in
 - No independent reviewer has read these changes. The receipt says so.
 - No person has used the product in these rounds. There was no phone, browser or graphics card, and no sound was heard. The panels judged pictures and numbers.
 - Leads marked reviewers who had just helped them. That may be why marks are high.
-- More rounds of the same kind were running when this was written. They are not in these numbers.
+- The table and the findings above count the first 187 rounds. The last 17 are counted in the next section only.
+
+## Added later the same day: the last 17 rounds
+
+The owner asked for the last rounds with the same five best reviewers only. Fifteen rounds had all five seats, two had three. 81 seats, 263 asks: 216 built, 2 built in part or in another way, 27 put off, 18 declined. Every request was answered.
+
+| Role | Rounds | Asks | Built | Put off | Declined | Rank of five (15 rounds) | Useful |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Game QA / Playtest Engineer | 15 | 49 | 42 | 4 | 3 | 1.73 | 2.73 |
+| Level / Mission Designer | 17 | 55 | 45 | 4 | 6 | 2.47 | 2.47 |
+| Player / Games User Researcher | 15 | 46 | 39 | 6 | 1 | 3.07 | 2.27 |
+| Game / Creative Director | 17 | 58 | 45 | 7 | 6 | 3.40 | 2.65 |
+| Quality Reviewer (kit role) | 17 | 55 | 45 | 6 | 2 | 4.33 | 1.94 |
+
+What these rounds add:
+
+- **The critical tester led.** On rules, servers, saved state and loading, the QA seat was first in 8 of 15 rounds. Its asks named one exact case and how to check it.
+- **Five seats repeat each other.** All three leads wrote that the seats they ranked last had mostly said what others had said. The Quality Reviewer, best known for second looks in panels of three, was last or next to last in 13 of 15 panels of five. So the reference now says that three seats are enough for most rounds.
+- **The marks tell more than before.** 39 of 81 are a 3, after 359 of 568.
+- **One seat caught a lead's own claim.** A shadow was called mended and was not. The Quality Reviewer compared the two pictures and said so.
 
 The machine-readable receipt is [receipt.json](receipt.json).

@@ -56,7 +56,7 @@
     {
       "path": "skills/round-based-skill-evolution/references/reviewed_rounds.md",
       "sha256Before": null,
-      "sha256After": "5fa75bb7909223a907bbe603508d7c8c506251e301900c90e9d95d3744bd96e0",
+      "sha256After": "f01b00ceb9c61ae4ea356395f860ea780e722ae5190ac67ccd1a6666d1b951fc",
       "change": "New reference: thirteen working rules for rounds with a panel, and what a good ask has."
     },
     {
@@ -131,7 +131,7 @@
       {
         "path": "skills/round-based-skill-evolution.skill",
         "sha256Before": "0eece61de4261bb6cf5b244c10ca151704c2384fd2dae6b9e1a275d1ce8c34b2",
-        "sha256After": "1428f9f46a2cca9e0cf4760cc6559ef1a1c4f626dafcef9b2b209e58f88fff4e"
+        "sha256After": "cd757523b81a899bb65cde4eede851035b74089fa21d89e961a012476bd83a4d"
       },
       {
         "path": "skills/spatial-3d-production-engineering.skill",
@@ -239,12 +239,12 @@
   ],
   "rawEvidence": "Private. The owner of the game holds the records. The counts in this folder can be made again from them only there.",
   "independentReview": {
-    "state": "not done",
+    "state": "read by the moderator, not by an independent reviewer",
     "needed": "A reviewer who did not write this should use the new text on a real round, without being told what is expected."
   },
   "decision": {
     "proposed": "accepted_with_limits",
-    "final": "open until the moderator and an independent reviewer have read it"
+    "final": "accepted_with_limits by the moderator. The owner decides about the merge."
   },
   "limitations": [
     "One project, no control group.",
@@ -563,5 +563,15 @@
       "named": 0,
       "decision": "keep, thin record"
     }
+  },
+  "laterRounds": {
+    "what": "17 rounds of the same project recorded after the first count, with the same five roles",
+    "rounds": 17,
+    "seats": 81,
+    "asks": 263,
+    "built": 216,
+    "builtInPart": 2,
+    "later": 27,
+    "declined": 18
   }
 }

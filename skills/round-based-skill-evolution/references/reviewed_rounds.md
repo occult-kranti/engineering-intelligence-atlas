@@ -1,13 +1,13 @@
 # Rounds with a review panel
 
-For work where one lead builds and a panel of reviewer roles judges every round, longer than about five rounds. The rules come from 187 reviewed art, design and engineering rounds of one private browser game, see `reports/round-lessons-2026-12-23` in the Daftar repository. That is one project, watched and not compared with a control. Treat the rules as working rules, not as proof.
+For work where one lead builds and a panel of reviewer roles judges every round, longer than about five rounds. The rules come from 204 reviewed art, design and engineering rounds of one private browser game, see `reports/round-lessons-2026-12-23` in the Daftar repository. That is one project, watched and not compared with a control. Treat the rules as working rules, not as proof.
 
 ## Before the first round
 
 1. **Check the direction with the owner.** Put one finished sample beside the owner's own reference. Say the direction in one plain sentence. Ask whether both are what they meant and wait for their yes. Ask again after the first batch of about ten rounds, and whenever a wish is turned into numbered rules. A panel score is not that yes. Neither are progress pictures sent without a question, or silence. A panel can see whether work follows a direction, not whether the direction is right.
 2. **Keep one direction file.** Its first line says that it overrules every older note. Older notes point to it. Mark which numbers were measured on the reference and which are guesses.
 3. **Give every file one owner.** Each place has its own file for paint and light, shared code has one owner, and other teams add to it only in small steps that they report. Write the merge order before teams start: shared look, places, moving things, pages. Build and run all tests after the last merge.
-4. **Seat roles by subject.** Keep one or two seats for the whole run and choose the others for the subject of the round. Don't seat two roles that look at the same thing. Write each role by its folder name under `roles/`, so that records can be counted.
+4. **Seat roles by subject.** Keep one or two seats for the whole run and choose the others for the subject of the round. Don't seat two roles that look at the same thing. Write each role by its folder name under `roles/`, so that records can be counted. Three seats are enough for most rounds. With five, the leads found that the last two mostly repeated the others.
 5. **Write the stop rule.** Stop and ask the owner when five rounds in a row raise neither the opening score nor a measurement, when the panel finds nothing worth asking, or when two rounds in a row are called worse.
 
 ## In every round
