@@ -102,6 +102,12 @@ observable acceptance result. Round 2 reviews the changed Round 1 artifact;
 Round 3 reviews the changed Round 2 artifact. A repeated report without an artifact
 change does not count as an implementation round.
 
+An `APPROVE` from a director or art director definition in this pack is a peer
+review. It is not the owner's yes to a visual direction. Before a run
+longer than the three rounds above, get that yes on a finished sample beside the
+owner's own reference, then follow
+[`reviewed_rounds.md`](../../skills/round-based-skill-evolution/references/reviewed_rounds.md).
+
 Every runtime action must still use the existing
 [`creative-tools` contract](../creative-tools/RUNTIME_CONTRACT.md). A resource name,
 agent definition, role assignment or `maxTurns` field is not authorization.
