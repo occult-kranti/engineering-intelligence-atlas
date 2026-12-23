@@ -14,6 +14,12 @@ Reconstruct games only under written authorization, with preserved evidence, cle
 
 For either route, distinguish a model metadata import from downloaded weights, a mutable runtime tag from a verified checkpoint, and an original reference scene from actual model output. Never describe a syntax pass or static screenshot as a playable game or a measured model improvement.
 
+## Donna game-production routing
+
+For original game work, choose the least expensive **authorized** model that can pass the task's acceptance checks. If available and approved, use Sonnet 5.5 at medium effort for scoped implementation; raise effort only for a concrete blocker. Consider Opus 5.5 for an architecture decision, cross-system refactor, or persistent failure after a bounded diagnosis; give it the smallest review brief, then hand the accepted plan back to implementation. Do not silently change an assigned model, provider, or spend ceiling. Compare accepted outputs, elapsed time and actual spend, not the model name alone.
+
+For character work, route original mesh creation separately from rigging and animation. Try a reviewed local Blender/Just Add Z workflow only for the actual machine and gate engine downloads and licenses. For an existing rights-cleared biped and insufficient VRAM, offer Blender → authorized Mixamo rig/animation → FBX → Blender → target engine; Mixamo does not generate the mesh. Keep proprietary assets local unless upload is explicitly approved. Verify skinning, foot contact, clip names/root motion and real engine import before marking the asset playable. Read [the routing and character acceptance playbook](references/donna_game_production.md) before choosing tools or running a comparison.
+
 ## Reconstruction authorization gate (HUMAN-1)
 
 Before inspecting any target binary, ROM, or asset, establish a written authorization record:
