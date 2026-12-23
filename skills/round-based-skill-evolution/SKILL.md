@@ -1,6 +1,6 @@
 ---
 name: round-based-skill-evolution
-description: Improve Daftar runtime skills and role briefs through bounded evidence diagnosis, prospective edits and independent task evaluation. Use for dedicated skill-update rounds, repeated company setup reviews and measured corrections after failed or incomplete workflows.
+description: Improve Daftar runtime skills and role briefs through bounded evidence diagnosis, prospective edits and independent task evaluation. Use for dedicated skill-update rounds, repeated company setup reviews, long production runs with a review panel and measured corrections after failed or incomplete workflows.
 ---
 
 # Evolve company skills in bounded rounds
@@ -18,6 +18,10 @@ Identify the existing skill, role owner, source revision, observed failure and f
 3. **Evaluate:** give a distinct reviewer the revised skill and raw task-local artifacts. Withhold the intended answer, diagnosis and previous conclusions from the acting worker. Record what ran, failed, remained unavailable and changed after review. Rerun only the concrete failed or materially affected checks.
 
 Choose the next objective from the preceding evidence. Do not count three reports about an unchanged artifact as three implementation rounds. Do not invent worker provenance, model participation, cost telemetry or completed trials.
+
+## Run long work with a review panel
+
+When a lead builds and a panel reviews every round, read [reviewed_rounds.md](references/reviewed_rounds.md) before the first round. Three parts of it are required: the owner confirms the direction on a finished sample beside their own reference, the stop rule is written before the run, and a seat that gives no answer is recorded as silent and gets no mark.
 
 ## Separate structural repair from performance claims
 

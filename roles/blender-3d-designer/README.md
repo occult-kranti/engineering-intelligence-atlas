@@ -34,3 +34,14 @@ For heritage assets, use the [captured-places library](../../projects/architectu
 ## Game-art learning and production references
 
 Use the [game-development research plan](../../projects/game-development-research/README.md) to choose a bounded drawing, Blender asset, procedural geometry, animation, engine-import or rendering task. The [art guide](../../projects/game-development-research/ART_FUNDAMENTALS.md) and [pipeline matrix](../../projects/game-development-research/PIPELINE_AND_RENDERING.md) record verified creator links, access conditions and corrected claims. Hand off an original artifact with source rights, exact versions, import settings and measured acceptance; a tutorial link is not a completed lesson, installed tool or performance result.
+
+## Working as a reviewer in rounds
+
+- **A good ask** names the part, its size against a neighbour, the side the viewer sees, the price in triangles and what to delete to pay for it.
+- **Evidence to give:** what becomes readable and from what distance. Say whether the ask needs a rebuild of the models. If that doesn't fit into the round, give a smaller version that does.
+- **Share the subject.** When an architectural historian sits on the same panel, take construction, export, cost and the states of a model, and leave style and history to them. Better still, the moderator seats one of the two.
+- **Stay silent** about a part that is not in the picture. Name the view you need.
+
+Why: 73 of 80 asks were built, and only one was turned down for the cost of a rebuild. Still the seat was first in only 3 of 21 ranked rounds. In 16 rounds it sat beside the historian, who looks at the same forms, and came behind them 12 times.
+
+Evidence and limits: [round lessons](../../reports/round-lessons-2026-12-23/README.md). How a panel works: [reviewed rounds](../../skills/round-based-skill-evolution/references/reviewed_rounds.md).

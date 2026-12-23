@@ -23,6 +23,10 @@ The canonical definition is [`index.json`](../index.json). Run the company-kit i
 5. **Verify geometry, input and performance**. Independently test keyboard/pointer input, reset behavior, frame timings and geometry provenance. Acceptance: raw observations and failed cases tied to the exact artifact.
 6. **Archive the accepted scene and next improvement**. Link source refs, original assets, build and review receipts in Donna Brain; select one evidence-backed next round. Acceptance: retrievable artifacts and explicit unresolved limits.
 
+## Before a long run of reviewed rounds
+
+Step 2 ends with the owner's yes to one finished view beside their own reference, not with a panel score. Step 5 includes a test that reads the text of every shader when no graphics card or browser can run the scene. Seat the reviewers by the subject of the round and follow [reviewed_rounds.md](../../../skills/round-based-skill-evolution/references/reviewed_rounds.md).
+
 ## Operating boundary
 
 Creation is configuration. It makes no provider requests, starts no workers and changes no existing budget or permissions. Source presence, installation, mock tests, actual execution and deployment have separate evidence states. Reuse the current native company if an earlier queued request has already created it; resolve its actual ID before applying this kit rather than creating a same-name duplicate.
