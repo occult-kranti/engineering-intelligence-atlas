@@ -2544,7 +2544,8 @@
       "kind": "documentation",
       "skillIds": [
         "agent-research-director",
-        "ai-open-model-research"
+        "ai-open-model-research",
+        "yap-convertor"
       ],
       "review": {
         "status": "reference-only",
@@ -3176,7 +3177,8 @@
       "kind": "documentation",
       "skillIds": [
         "agent-research-director",
-        "ai-open-model-research"
+        "ai-open-model-research",
+        "yap-convertor"
       ],
       "review": {
         "status": "reference-only",
@@ -4238,7 +4240,8 @@
       "id": "resource-7bc231c6da2a37cb",
       "kind": "standard",
       "skillIds": [
-        "engineering-organization-architect"
+        "engineering-organization-architect",
+        "yap-convertor"
       ],
       "review": {
         "status": "reference-only",
@@ -4680,7 +4683,8 @@
       "id": "resource-7b3d9cb43980441b",
       "kind": "collection",
       "skillIds": [
-        "engineering-organization-architect"
+        "engineering-organization-architect",
+        "yap-convertor"
       ],
       "review": {
         "status": "reference-only",
@@ -6929,7 +6933,8 @@
       "id": "resource-16e8d9cebfeb85d3",
       "kind": "documentation",
       "skillIds": [
-        "game-reconstruction-engineering"
+        "game-reconstruction-engineering",
+        "yap-convertor"
       ],
       "review": {
         "status": "reference-only",
@@ -7066,7 +7071,8 @@
       "kind": "documentation",
       "skillIds": [
         "game-reconstruction-engineering",
-        "spatial-3d-production-engineering"
+        "spatial-3d-production-engineering",
+        "yap-convertor"
       ],
       "review": {
         "status": "reference-only",
@@ -12636,6 +12642,27 @@
         "skills/olympus-project-archive/SKILL.md",
         "skills/olympus-project-archive/references/source-pins.json",
         "company/role-library/research-skill-map.json"
+      ]
+    },
+    {
+      "skill": "yap-convertor",
+      "roleKeys": [
+        "donna",
+        "subdirector"
+      ],
+      "purpose": "Convert rough ideas into faithful simple and technical prompts with editable defaults and scoped manager handoffs.",
+      "resourceIds": [
+        "resource-257481a006b89a2f",
+        "resource-ffc229d83891918f",
+        "resource-85b37b9e8d4592f6",
+        "resource-16e8d9cebfeb85d3",
+        "resource-7b3d9cb43980441b",
+        "resource-7bc231c6da2a37cb"
+      ],
+      "localReferences": [
+        "skills/yap-convertor/SKILL.md",
+        "skills/yap-convertor/references/office-managers.json",
+        "skills/yap-convertor/references/vocabulary.md"
       ]
     }
   ]
