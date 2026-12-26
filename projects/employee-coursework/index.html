@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Employees Zero to PhD · Daftar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#132e36;font:16px/1.55 system-ui,sans-serif}header{background:#112e37;color:#fcfbf3;border-top:5px solid #6de5bd}section,main,nav{max-width:1190px;margin:auto;padding:24px 40px}nav{display:flex;align-items:center;gap:12px;padding-bottom:8px;font-size:13px;letter-spacing:2px;font-weight:700}nav span{margin-left:auto;color:#a4c6c6;font-weight:500;font-size:11px}h1{font:normal clamp(37px,5vw,65px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:7px 0 15px}h1 em{color:#8eebca}p{margin:0 0 12px}header p{color:#bbd2d3}header section{padding-top:8px;padding-bottom:30px}button,input,select{font:inherit;background:white;color:inherit;border:1px solid #bac7c4;padding:10px 12px;border-radius:6px;max-width:100%}button,select,summary{cursor:pointer}button:hover,button.active{background:#d1f5e8;color:#102f35}button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ec9351;outline-offset:3px}form>label{min-width:0}form{display:grid;grid-template-columns:1.25fr .83fr 1.16fr;gap:13px}label{font-size:13px;font-weight:650}input,select{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400}#controls,#pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 24px}button{font-size:14px;padding:7px 13px}#total{margin-left:auto;font-size:14px}article{border:1px solid #d5dfdc;border-radius:9px;background:white;padding:20px 25px;margin-bottom:14px;overflow-wrap:anywhere}article>div:first-child{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}small,h3{color:#136552;font-size:12px;font-weight:700;letter-spacing:.075em;text-transform:uppercase}h2{font:normal 29px/1.18 Georgia,serif;margin:5px 0 7px}h3{margin:0 0 4px}.meta{font-size:14px;color:#486067}.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;border-top:1px solid #dfe9e5;margin-top:18px;padding:17px 0 12px}.levels p{font-size:15px}.save{flex-shrink:0}details{border-top:1px solid #e1eae8;padding-top:9px;margin-top:10px}summary{font-weight:630;color:#096550}details div{padding:14px 0 2px;max-width:78ch}a{color:#006758;text-underline-offset:3px}#rec{background:#dff3ea;border-left:4px solid #167260;padding:12px 18px;margin-bottom:18px}#pager{justify-content:center}button:disabled{opacity:.55;cursor:default}footer{font-size:13px;color:#415d61;padding:14px 0 46px;border-top:1px solid #c5d5cf}ul{padding-left:19px}li{margin:5px 0}.empty{padding:30px 0}
+@media(max-width:780px){section,nav,main{padding-left:17px;padding-right:17px}nav{letter-spacing:1px}nav span{letter-spacing:0}form,.levels{grid-template-columns:minmax(0,1fr);gap:11px}.levels{padding-bottom:0}article{padding:17px 16px}h2{font-size:25px}#total{margin:2px 0 0;width:100%}.save{padding:6px 8px}.levels p{margin:0 0 6px}}
+</style></head><body>
+<header><nav><svg aria-hidden="true" width="33" height="31" viewBox="0 0 33 31" fill="none" stroke="#8eebca" stroke-width="2"><path d="M1 3h7v25H1zM12 3h5v25h-5zM20 6l6-2 6 22-6 2z"/></svg>DAFTAR &nbsp; / &nbsp; COURSEWORK <span>ED. 01</span></nav>
+<section><h1>Employees <em>Zero to PhD</em></h1><p id="intro">Opening the learning catalog…</p></section></header>
+<main>
+<form id="filters"><label>Search the catalog<input type="search" id="q" placeholder="Try Blender, calculus or a book title"></label><label>School<select id="school"><option value="">All schools</option></select></label><label>Start from a Daftar assignment<select id="role"><option value="">Browse all assignments</option></select></label></form>
+<div id="controls"><button id="labs" aria-pressed="false">Worked lessons</button><button id="plan" aria-pressed="false">My list (0)</button><button id="export">Export list</button><button id="reset">Reset filters</button><span id="total" role="status"></span></div><div id="rec" hidden></div><div id="results"></div><div id="pager"></div>
+<footer>A self-study guide with research exercises. No degree or qualification is awarded. Suggestions never change a job assignment. Saved lists stay in this browser when local storage is available. Export a copy to keep it. External readings may require access or payment. Check licenses and versions before using code.</footer>
+</main><script>
+"use strict";
+const bundled=/*CATALOG*/null;
+const el=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function link(t,u){try{if(new URL(u).protocol==='https:')return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)} ↗</a>`}catch{}return esc(t)}
+function run(data){
+const {groups,routes,studios}=data;
+const index=new Map(studios.map(s=>[s.fieldId,s]));
+const entries=groups.flatMap((g,i)=>g.fields.map((f,n)=>({f,g,code:`${String(i+1).padStart(2,'0')}.${n+1}`,lab:index.get(f.id),roles:[]})));
+const lookup=new Map(entries.map(x=>[x.f.id,x]));
+const kinds=new Map();
+routes.forEach((r,i)=>{const {name,kind,fieldId}=r;if(!kinds.has(kind)){let og=document.createElement("optgroup");og.label=kind;kinds.set(kind,og);el("role").append(og)}kinds.get(kind).append(new Option(kind+" · "+name,String(i)));lookup.get(fieldId).roles.push(r)});
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,"");
+for(const e of entries){const {f,g,roles,lab}=e;e.hay=norm([e.code,g.school,g.department,g.group,...g.books,g.course.title,g.repo.title,g.docs.title,...Object.values(f),f.topics.join(" "),...roles.map(r=>r.name),lab?.title].join(" "))}
+const schools=[...new Set(groups.map(g=>g.school))];
+schools.forEach(s=>el("school").add(new Option(s,s)));
+el("intro").textContent=`${entries.length} pathways across ${schools.length} schools. Start with a skill, try a project and defend a research question.`;
+let saved=new Set(),page=0,labs=false,plan=false;const size=8;
+try{saved=new Set(JSON.parse(localStorage.getItem("daftar.courses.saved.v1")||"[]").filter(id=>lookup.has(id)))}catch{}
+function card({f,g,code,lab,roles}){
+const section=(h,t)=>`<div><h3>${h}</h3><p>${esc(t)}</p></div>`;
+return `<article><div><div><small>${code} &nbsp; / &nbsp; ${esc(g.school)} &nbsp; / &nbsp; ${esc(g.department)} &nbsp; / &nbsp; ${esc(g.group)}</small><h2>${esc(f.name)}</h2><div class="meta">${esc(f.role)} &nbsp; · &nbsp; ${esc(f.tools.join(" / "))}</div></div><button class="save ${saved.has(f.id)?"active":""}" aria-pressed="${saved.has(f.id)}" data-id="${esc(f.id)}" aria-label="Toggle ${esc(f.name)} in my list">${saved.has(f.id)?"✓ Saved":"+ Save"}</button></div>
+<div style="margin-top:13px;font-size:14px;color:#136552">${esc(f.topics.join("    →    "))}</div><div class="levels">${section("01   Foundation",f.foundation)}${section("02   Practice",f.practice)}${section("03   Research",f.research)}</div>
+<p><b>Try this</b> &nbsp; ${esc(f.sample)}</p><p><b>Review</b> &nbsp; ${esc(f.check)}</p>
+${lab?`<details><summary>Worked lesson · ${esc(lab.title)}</summary>${[['Principle','concept'],['Worked example','worked'],['Lab','lab'],['Common mistake','pitfall'],['Defense','defense']].map(([t,k])=>section(t,lab[k])).join("")}</details>`:""}
+<details><summary>Books, course material, code and tools</summary><div><b>Reading pair for ${esc(g.group)}</b><ul>${g.books.map(b=>"<li>"+esc(b)+"</li>").join("")}</ul>${[["Study",g.course],["Code",g.repo],["Guide",g.docs],["Source",g.related]].filter(([,v])=>v).map(([k,v])=>`<p><b>${k}</b> &nbsp; ${link(v.title,v.url)}</p>`).join("")}</div></details>
+${roles.length?`<details><summary>Daftar assignments · ${roles.length}</summary><ul>${roles.map(r=>`<li>${esc(r.kind)} · ${link(r.name,"https://github.com/occult-kranti/engineering-intelligence-atlas/blob/f1fff78411fce102adcf06bad1e6b65ef9b02ad2/"+r.source)} — ${esc(r.reason)}</li>`).join("")}</ul></details>`:""}</article>`}
+function paint(){
+const q=norm(el('q').value).trim().split(/\s+/),s=el('school').value,r=routes[el('role').value];
+el('rec').hidden=!r;if(r)el('rec').textContent=`${r.name} — ${r.reason} Start with ${lookup.get(r.fieldId).f.name}. Clear other filters to see all three pathways.`;
+let rows=entries.filter(x=>(!r||x.g.id===r.groupId)&&(!s||x.g.school===s)&&(!labs||x.lab)&&(!plan||saved.has(x.f.id))&&q.every(w=>x.hay.includes(w)));
+if(r)rows.sort((a,b)=>Number(b.f.id===r.fieldId)-Number(a.f.id===r.fieldId));
+for(const [id,flag] of [['labs',labs],['plan',plan]]){el(id).classList.toggle('active',flag);el(id).setAttribute('aria-pressed',String(flag))}
+el('plan').textContent=`My list (${saved.size})`;el('export').disabled=!saved.size;
+const pages=Math.ceil(rows.length/size);page=Math.min(page,Math.max(0,pages-1));el('total').textContent=`${rows.length} of ${entries.length} pathways`;
+el("results").innerHTML=rows.slice(page*size,page*size+size).map(card).join('')||'<p class="empty">No matching pathways. Reset filters or try a shorter search.</p>';
+el("pager").innerHTML=pages>1?`<button ${page?"":"disabled"} data-step="-1">Previous</button> ${page+1} / ${pages} <button ${page+1<pages?"":"disabled"} data-step="1">Next</button>`:"";
+}
+el("filters").onsubmit=e=>e.preventDefault();
+el("filters").oninput=e=>{if(e.target===el('role')){el('q').value=el('school').value="";labs=plan=false}if(e.target===el('school'))el("role").value="";page=0;paint()};
+el("pager").onclick=e=>{if(e.target.dataset.step){page+=Number(e.target.dataset.step);paint();el('controls').scrollIntoView()}};
+el("results").onclick=e=>{const id=e.target.dataset.id;if(!id)return;saved.has(id)?saved.delete(id):saved.add(id);try{localStorage.setItem("daftar.courses.saved.v1",JSON.stringify([...saved]))}catch{}if(plan){paint();return}el("plan").textContent=`My list (${saved.size})`;el("export").disabled=!saved.size;e.target.textContent=saved.has(id)?"✓ Saved":"+ Save";e.target.classList.toggle('active',saved.has(id));e.target.setAttribute('aria-pressed',String(saved.has(id)))};
+el("labs").onclick=()=>{labs=!labs;page=0;paint()};
+el("plan").onclick=()=>{plan=!plan;if(plan){el('filters').reset();labs=false}page=0;paint()};
+el("reset").onclick=()=>{el('filters').reset();plan=labs=false;page=0;paint()};
+el("export").onclick=()=>{const text=[...saved].map(id=>{const {f,g}=lookup.get(id);return [f.name,f.role,f.tools.join(', '),f.topics.join(' → '),'',f.foundation,f.practice,f.research,f.sample,f.check,...(index.has(id)?['',...['title','concept','worked','lab','pitfall','defense'].map(k=>index.get(id)[k])]:[]),'',...g.books,g.course.url,g.docs.url,g.repo.url,...(g.related?[g.related.url]:[])].join('\n')}).join('\n\n');const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));a.download="Daftar-study-list.txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+paint()
+}
+(async()=>{try{run(bundled||await(await fetch("./catalog.json")).json())}catch{el('intro').textContent='Unable to open catalog.json. Use the standalone edition or serve this directory over HTTP.'}})();
+</script></body></html>
