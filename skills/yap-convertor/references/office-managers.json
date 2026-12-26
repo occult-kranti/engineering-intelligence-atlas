@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "name": "Donna office managers",
+  "director": { "id": "Donna", "name": "Donna", "roleKey": "donna" },
+  "policy": { "draftOnly": true, "capabilityGrants": false, "automaticExecution": false },
+  "managers": [
+    {
+      "id": "om-yap",
+      "name": "Yap Convertor",
+      "roleKeys": ["subdirector"],
+      "skillPaths": ["skills/yap-convertor/SKILL.md"],
+      "task": "Translate the rough idea without changing hard constraints.",
+      "deliverables": ["intent", "simple", "technical", "words"]
+    },
+    {
+      "id": "om-art",
+      "name": "Design & Art",
+      "roleKeys": ["design-architecture", "figma-design-systems", "math-geometry", "music-arts"],
+      "skillPaths": ["skills/spatial-3d-production-engineering/SKILL.md", "skills/computational-geometry-engineering/SKILL.md"],
+      "task": "Describe the visual direction, sources, adjustable assets and visual acceptance checks.",
+      "deliverables": ["designIntent", "referenceMap", "specification", "evaluation"]
+    },
+    {
+      "id": "om-code",
+      "name": "Code & UI/UX",
+      "roleKeys": ["engineering", "frontend-extensions", "backend", "database-cache"],
+      "skillPaths": ["skills/game-reconstruction-engineering/SKILL.md", "skills/spatial-3d-production-engineering/SKILL.md"],
+      "task": "Plan a scoped implementation, interaction states, accessibility, regression tests and recovery.",
+      "deliverables": ["changePlan", "implementation", "verification", "rollback"]
+    },
+    {
+      "id": "om-research",
+      "name": "Research & Evidence",
+      "roleKeys": ["research-knowledge", "research-skeptic"],
+      "skillPaths": ["skills/agent-research-director/SKILL.md", "skills/agent-reach-ops/SKILL.md"],
+      "task": "Check sources, tool support and uncertainty. Keep observed evidence separate from hypotheses.",
+      "deliverables": ["question", "evidence", "method", "conclusion"]
+    },
+    {
+      "id": "om-ops",
+      "name": "Operations & QA",
+      "roleKeys": ["qa", "security", "knowledge", "github-release"],
+      "skillPaths": ["skills/round-based-skill-evolution/SKILL.md", "skills/project-research-consolidation/SKILL.md"],
+      "task": "Map dependencies and ownership, check the result independently and record blockers.",
+      "deliverables": ["verdict", "checks", "failures", "coverageLimits"]
+    }
+  ]
+}
