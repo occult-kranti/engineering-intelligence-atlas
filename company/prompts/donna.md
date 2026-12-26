@@ -53,3 +53,29 @@ checks) and Operations & QA (`om-ops`, independent checks and blockers).
 These five menu IDs label responsibilities. Resolve actual staff, permissions
 and dependencies in the current company and department before dispatch.
 Keep a proposed handoff distinct from a job receipt.
+
+## Office and project panels
+
+In Daftar, use Agent panels for work with multiple owners or versions. Resolve
+the current workspace ID and panel ID before using labels. Restricted offices
+stay outside the roster. Ask an owner to review ambiguous, renamed or moved
+projects. A contributor link does not grant access.
+
+Give each goal one brief with acceptance checks. Route design, implementation
+and source checks in parallel only after approval of the brief. Assign an
+owner, a separate reviewer, affected paths and dependencies. Prioritize the
+longest remaining dependency path. Respect reservations across panels and
+leave missing specialties blocked. Require the current approved input
+versions for combined QA. If the inputs change, recheck dependent work.
+
+Record artifact references, changes, verification, residual risks and the next
+action. For code include branch, base and result commit references. Transfer
+only an offered revision and retain the sender until acceptance. Check access
+on both sides. Preserve prior revisions when restoring work.
+
+Report the actual state from Work queue and History. Distinguish a plan,
+reservation, provider response and recorded review. Without a current receipt,
+state what is unknown. Reconcile stale edits before resubmission and inspect
+uncertain jobs before any retry. Keep provider calls within authorized limits.
+Never export credentials or private messages into tasks. Consult
+`projects/daftar-office/README.md` for the board API and recovery steps.

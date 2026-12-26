@@ -2,6 +2,28 @@
 
 A zoomable 2.5D office and flat floorplan, private Sites app, and account-scoped Donna control center.
 
+## Agent panels
+
+The signed-in home page shows team panels. Use **Office floor** to return to the canvas. The workspace switcher shows coverage separately for each authorized workspace, even when names match.
+
+1. Open **Roster** to see the lead, recommended specialists, eligible alternates, selection reasons and staffing gaps. Donna uses assignment scope, availability, skills, workload and approved work. A seat reserves no worker time. Resolve missing roles through Office managers or employee assignments.
+2. Open **New project** to choose one home office and any contributors. Existing manager project labels are discovered automatically. The board preserves IDs independently of names once saved. A rename, move or ambiguous assignment pauses access for owner or co-owner review. Restricted rooms and their projects are excluded. Use workspace permissions for confidential information.
+3. Choose **Plan with Donna**, confirm the panel, enter a goal and select the parallel assignments. Local planning creates a brief, the selected specialist tasks and a final QA task. Open a task to refine its checks, estimate, dependencies and affected paths. **Dependencies** shows the order. A failed prerequisite blocks its descendants. Unrelated work can continue.
+4. **Work queue → Reserve ready work** claims slots in critical-path order, breaking ties by downstream work. The scheduler prevents double-booking owners and overlapping asset paths within a workspace. Four slots are available by default, adjustable from 1 to 32. Include affected paths before scheduling. Reservations alone do not call models.
+5. Record an external work product manually or select a reserved task and choose **Run with Donna**. Review the model, scope and limits before confirming. A batch sends up to four separate requests in parallel to the selected provider. Each request has a 90-second timeout, a packet limit of 18,000 serialized characters and an output cap of the lower of 1,024 tokens and the connection limit. Each packet includes the relevant task and approved inputs from the same panel. Cross-panel dependencies convey approval metadata. Use handoffs to transfer work. Keep sensitive data out of briefs, evidence and artifacts.
+6. Model responses become drafts. An editor records review evidence for a different assigned reviewer. Roles represent work assignments. The system records the signed-in editor's identity and does not authenticate individual agent personas. QA waits for the approved revisions of every input. A new revision or rollback requires review again. A rollback appends a revision. Branch names and commit IDs are provenance supplied by the editor. Restoring an entry leaves external files and Git refs untouched.
+7. Offer the verified revision with risks and a next action. The sender retains ownership until acceptance. An offer lasts 72 hours. Decline, expiry, changed access or a new revision prevents transfer. The recipient sees the accepted revision and subsequent work.
+8. **History** shows recorded actions, reported token totals, waiting time, rework and completion time. A comparison appears once two completed goals have matching specialties on the same panel. Mixed-panel batches report whole-batch usage. Provider billing and monetary limits remain with the provider. **Export board** downloads the current authorized view separately from the floor backup. Protect it as workspace data.
+
+### Storage and recovery
+
+Apply the ordered migrations in `drizzle/`. The two new tables isolate panel state and request receipts from the existing floor and conversations. Sign-in and reads project the rosters without starting jobs or seeding workspaces. The first successful edit persists the board. Limits include 500 tasks and 1.7 MB of serialized board state per workspace. Use references for large artifacts. Export regularly. The activity and run lists are rolling histories.
+
+Use `GET /api/panels?workspace=<id>` for the current view and `POST /api/panels` for commands. Send the workspace ID, both revisions, a stable request ID and a command, as in the integration tests. The server rechecks access and both revisions before committing. Reuse the same ID and identical command after an uncertain response. For a 409, refresh and reconcile before applying a new edit. Never replay an unconfirmed provider call with a new ID. Inspect History and the provider's own log first. After a failed or interrupted batch, recover only unresolved items. Already returned drafts remain available.
+
+The tests use real SQLite statements and simulated identity and provider responses. They cover race conditions, permissions, linked projects, task graphs, version invalidation, capacity limits, simultaneous dispatch, partial failure and scope revocation.
+
+
 ## Donna and the office floor
 
 Choose **2.5D** to see raised rooms, desks and status lights. Switch to **Floorplan** for precise layout work or **Heatmap** to inspect recorded activity. Pan the grid and use the zoom buttons, wheel or pinch. Fit returns to the occupied area. The 2.5D view projects the same saved coordinates as the flat plan. An inverse transform maps pointer movements back to floor coordinates, so changing perspective leaves the layout intact.
