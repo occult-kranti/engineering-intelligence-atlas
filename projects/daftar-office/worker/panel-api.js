@@ -54,6 +54,16 @@ async function panelDispatch(env,user,s,cmd,id,hash){
  }
 }
 async function panelEndpoint(env,user,req,url,b){
+ if(req.method==='GET'&&url.searchParams.get('changes')==='1'){
+  const w=url.searchParams.get('workspace');
+  if(!isID(w))fail(400,'Choose a workspace.');
+  const row=await env.DB.prepare(`SELECT w.revision AS floor, coalesce(b.revision,0) AS board,
+   (SELECT run_id||'/'||revision FROM office_runs WHERE workspace_id=w.id ORDER BY created_at DESC LIMIT 1) AS receipt
+   FROM workspaces w LEFT JOIN panel_boards b ON b.workspace_id=w.id
+   WHERE w.id=? AND (w.owner_id=? OR EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=w.id AND m.email=?))`).bind(w,user.id,user.email).first();
+  if(!row)fail(403,'Workspace access changed.');
+  return row;
+ }
  if(req.method==='GET')return panelProjection(env,user,url.searchParams.get('workspace'));
  if(req.method!=='POST')fail(405,'Use GET or POST.');
  const {requestId,workspaceId,revision,workspaceRevision,command:cmd}=b||{};
@@ -75,12 +85,13 @@ async function panelEndpoint(env,user,req,url,b){
   if(cmd.op==='reviewProject'&&!['Owner','Co-owner'].includes(s.workspace.role))fail(403,'A workspace owner must approve the new scope.');
   if(cmd.op==='editProject'&&board.tasks.some(t=>(t.panelId===cmd.panelId||t.offer?.targetPanelId===cmd.panelId)&&['reserved','running','offered'].includes(t.status)))fail(409,'Resolve handoffs and pause active work before changing scope.');
   result=await panelRoster(s.workspace.data,board,cmd,user.id);
- }else if(cmd.op==='plan')result=await donnaPlan(s,cmd,user);
+ }else if(['postNote','closeNote'].includes(cmd.op))result=panelNoteCommand(s,cmd,user);
+ else if(cmd.op==='plan')result=await donnaPlan(s,cmd,user);
  else if(cmd.op==='reuse'){
   const t=s.projection.tasks.find(v=>v.id===cmd.taskId);
   const src=s.projection.tasks.find(v=>v.id===cmd.sourceId&&v.status==='verified');
   const v=src?.versions.find(a=>a.version===src.version);
-  if(!t||!src||!v||src.id===t.id||t.panelId!==src.panelId||t.status!=='ready'||t.depends.length||src.depends.length||
+  if(!t||!src||!v||s.board.notes?.some(n=>n.panelId===t.panelId&&n.shareWithAgents)||src.id===t.id||t.panelId!==src.panelId||t.status!=='ready'||t.depends.length||src.depends.length||
     JSON.stringify(panelPacket(t,s))!==JSON.stringify(panelPacket(src,s))||cmd.version!==src.version||cmd.hash!==v.hash)fail(409,'Verified input, version or permissions changed. Refresh and inspect both tasks.');
   await s.engine({op:'start',taskId:t.id});
   result=await s.engine({op:'submit',taskId:t.id,summary:'Reused verified work from '+src.id,evidence:'Source v'+src.version+' · '+v.hash,artifact:v.artifact});
@@ -89,5 +100,5 @@ async function panelEndpoint(env,user,req,url,b){
   result=await s.engine(cmd);
  }
  const receipt=await commitPanel(env,user,s,requestId,hash);
- return panelProjection(env,user,workspaceId,{...receipt,createdId:result.createdId,panelId:result.panelId,started:result.started,goalId:result.goalId});
+ return panelProjection(env,user,workspaceId,{...receipt,noteId:result.noteId,createdId:result.createdId,panelId:result.panelId,started:result.started,goalId:result.goalId});
 }

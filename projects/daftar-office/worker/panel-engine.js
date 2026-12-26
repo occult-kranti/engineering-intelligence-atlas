@@ -200,7 +200,8 @@ async function panelEngine(board, panels, command, actor) {
       dag.downstream.get(b.id)-dag.downstream.get(a.id) ||
       a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
   }
-  const panelKey = p => JSON.stringify([p.id,p.company,p.name,p.contributors || []]);
+  const panelKey = p => JSON.stringify([p.id,p.company,p.name,p.department||'',p.contributors || [],
+    (p.members||[]).map(m=>[m.id,m.company||'',m.department||'']).sort((a,b)=>a[0].localeCompare(b[0]))]);
   function offerAllowed(t) {
     const o = t.offer, src = byPanel.get(t.panelId), dst = byPanel.get(o?.targetPanelId);
     return o && o.version === t.version && o.sender === t.owner && o.expiresAt > at &&
@@ -209,6 +210,15 @@ async function panelEngine(board, panels, command, actor) {
       o.recipient !== o.targetReviewer;
   }
   let dag = graph();
+  // Running jobs hold capacity until reconciled. Unstarted invalid
+  // reservations are released before the next assignment.
+  const validInputs = eligibleInputs();
+  for (const t of tasks) {
+    if (t.status !== 'reserved') continue;
+    if (!rosterBlock(t,byPanel.get(t.panelId)) && t.depends.every(id=>validInputs.has(id))) continue;
+    Object.assign(t,{status:'queued',reservationId:null,queuedAt:at,inputVersions:[]});
+    if (command) event('release',t,'Released a reservation after assignment or dependency access changed.');
+  }
   if (ops === 'createTask') {
     if (tasks.length >= 500) fail(409,'The board already contains 500 tasks.');
     const p = getPanel(command.panelId);
@@ -250,7 +260,7 @@ async function panelEngine(board, panels, command, actor) {
         const owner = str(command.owner,'Owner',160,true);
         const reviewer = str(command.reviewer,'Reviewer',160,true);
         checkPeople(p,owner,reviewer);
-        if (t.status === 'review' && t.versions.at(-1)?.author === reviewer)
+        if (t.status === 'review' && [t.versions.at(-1)?.author,t.versions.at(-1)?.originalAuthor].includes(reviewer))
           fail(400,'The author cannot review their own revision.');
         if (t.status === 'reserved') Object.assign(t,{status:'queued',reservationId:null,queuedAt:at});
         event(ops,t,'Owner ' + (t.owner || 'unassigned') + ' to ' + owner + '. Reviewer ' + reviewer);
@@ -432,7 +442,7 @@ async function panelEngine(board, panels, command, actor) {
     }
     const visible = id => accessible(byPanel.get(index.get(id)?.panelId));
     const view = {
-      ...t,status,reason,offer,priority:dag.priority.get(t.id),
+      ...t,status,reason,offer,versions:t.versions.map(v=>({...v,inputVersions:(v.inputVersions||[]).filter(item=>visible(item.taskId))})),priority:dag.priority.get(t.id),
       downstream:dag.downstream.get(t.id),depends:t.depends.filter(visible),
       inputVersions:(t.inputVersions || []).filter(item => visible(item.taskId))
     };
@@ -452,4 +462,3 @@ async function panelEngine(board, panels, command, actor) {
   }
   return {tasks:projected,capacity,started,createdId,used:held.used};
 }
-

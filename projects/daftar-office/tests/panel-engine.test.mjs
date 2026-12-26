@@ -271,4 +271,3 @@ test('new revisions cannot bypass another owner’s reserved asset, denied panel
   assert.deepEqual((await read()).tasks,[]);
   await denied(()=>send('pause',b),403);
 });
-

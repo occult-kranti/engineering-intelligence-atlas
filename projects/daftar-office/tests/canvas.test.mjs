@@ -51,7 +51,7 @@ test('team view renders 106 selectable nodes on phones, tablets and desktops',()
   }
 });
 test('the catalog includes the manager skill, Atlas resources and the runtime guide',()=>{
-  const rows=JSON.parse(unit('const atlasIndex=', ';\nwireChats()').slice('const atlasIndex='.length));
+  const rows=JSON.parse(readFileSync('shared/atlas.json','utf8'));
   assert.equal(rows.filter(r=>r.kind==='Resource').length,350);
   assert.equal(rows.filter(r=>r.kind==='Skill').length,22);
   assert.equal(rows.filter(r=>r.kind==='Runtime tool').length,14);

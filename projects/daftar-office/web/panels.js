@@ -1,6 +1,6 @@
 // Panel data stays separate from floor edits, chat and localStorage.
 const panelUI={active:false,tab:'teams',data:null,filter:'',scope:'',busy:false,epoch:0,search:'',status:'',last:''};
-const pnTabs={teams:'Team panels',work:'Work queue',graph:'Dependencies',audit:'History'};
+const pnTabs={teams:'Team panels',roadmap:'Roadmap',reports:'Agent reports',notes:'Shared notes',work:'Work queue',graph:'Dependencies',audit:'History'};
 const pnStatus={ready:'Ready',reserved:'Reserved',running:'Running',blocked:'Blocked',review:'In review',verified:'Verified',paused:'Paused',failed:'Failed',offered:'Handoff'};
 const pnSkills={yap:'Brief',code:'Engineering',design:'Design',research:'Research',qa:'Quality'};
 const pnTag=(v)=>`<span class="pn-status" data-state="${esc(v)}">${esc(pnStatus[v]||v)}</span>`;
@@ -29,6 +29,7 @@ function pnTasks(){
 }
 function pnClear(){Object.assign(panelUI,{filter:'',search:'',status:'',scope:''})}
 function pnFloor(){
+ stopPanelFeed();releaseRoadmap();panelUI.data=null;panelUI.last="";
  panelUI.active=false;panelUI.epoch++;close();
  $('.main')?.classList.remove('pn-active');$('#panel-page')?.remove();
  $$('.sidebar .nav-item').forEach(b=>b.classList.toggle('active',b.dataset.action==='floor'));
@@ -78,10 +79,11 @@ async function panelCommand(command,taskId=''){
    panelUI.tab='work';panelUI.status='';panelUI.search='';
    if(command.panelId)panelUI.filter=command.panelId
   }
+  if(command.op==='postNote'){pnClear();panelUI.tab='notes';panelUI.filter=command.panelId}
   if(command.op==='accept'){panelUI.filter='';panelUI.status=''}
   if(!form||form.isConnected){panelHome();if(taskId&&r.tasks.some(t=>t.id===taskId))showPanelTask(taskId)}
   else if(panelUI.active)pnMount();
-  const label=r.receipt.replayed?'Already recorded':command.op==='schedule'?r.receipt.started.length+' reserved. No model called.':command.op==='plan'?'Donna planned the dependencies. Review the ready work.':command.op==='dispatch'?r.receipt.success+' drafts returned · '+r.receipt.failed+' need attention':'Saved · v'+r.revision;
+  const label=command.op==='postNote'?'Shared with this panel':command.op==='closeNote'?'Note archived':r.receipt.replayed?'Already recorded':command.op==='schedule'?r.receipt.started.length+' reserved. No model called.':command.op==='plan'?'Donna planned the dependencies. Review the ready work.':command.op==='dispatch'?r.receipt.success+' drafts returned · '+r.receipt.failed+' need attention':'Saved · v'+r.revision;
   toast(label);return true
  }catch(e){
   if(e.status===409&&ws().id===d.workspaceId){
@@ -96,8 +98,10 @@ async function panelCommand(command,taskId=''){
  }finally{form?.removeAttribute('aria-busy');panelUI.busy=false}
 }
 function pnMount(msg=''){
+ releaseRoadmap();
  if(!panelUI.active)return;
  const main=$('.main');if(!main)return;
+ startPanelFeed();
  main.classList.add('pn-active');
  const d=panelUI.data;
  $$('.sidebar .nav-item').forEach(b=>b.classList.toggle('active',b.dataset.action===(panelUI.tab==='work'?'panel-work':'panels')));
@@ -116,9 +120,9 @@ function pnMount(msg=''){
  </div><div class="pn-btns">${edit?pnBtn('plan','Plan with Donna','','spark','pn-mint'):pnBtn('export','Export board','','download')}${pnBtn('sync','Refresh','','clock','pn-ghost')}</div></section>
  <div class="pn-tabs" role="navigation" aria-label="Panel views">${Object.entries(pnTabs).map(([id,label])=>`<button data-pn="tab" data-value="${id}" aria-pressed="${panelUI.tab===id}">${label}</button>`).join('')}</div>
  <div class="pn-tools">${pnSelect('Filter panels','pn-filter',all,panelUI.filter)}
- ${['work','graph'].includes(panelUI.tab)?pnSelect('Task state','pn-state',[['','All states'],['occupied','Slots in use'],['attention','For review'],['stuck','Blocked or failed'],...Object.entries(pnStatus)],panelUI.status):''}
- ${panelUI.tab!=='audit'?`<label class="pn-search">${icon('search',17)}<input id="pn-find" type="search" aria-label="Search panels and work" placeholder="Search ${panelUI.tab==='teams'?'teams':'tasks'}" value="${esc(panelUI.search)}"></label>`:''}
- <span class="pn-spacer"></span>${panelUI.tab==='work'?pnBtn('legacy','Notes & activity','','queue'):''}
+ ${['work','graph','roadmap'].includes(panelUI.tab)?pnSelect('Task state','pn-state',[['','All states'],['occupied','Slots in use'],['attention','For review'],['stuck','Blocked or failed'],...Object.entries(pnStatus)],panelUI.status):''}
+ ${panelUI.tab!=='audit'?`<label class="pn-search">${icon('search',17)}<input id="pn-find" type="search" aria-label="Search panels and work" placeholder="Search ${({teams:'teams',notes:'notes',reports:'reports'})[panelUI.tab]||'tasks'}" value="${esc(panelUI.search)}"></label>`:''}
+ <span class="pn-spacer"></span><span role="status" id="pn-live" class="br-live"></span>${panelUI.tab==='work'?pnBtn('legacy','Notes & activity','','queue'):''}
  ${panelUI.tab==='audit'?pnBtn('export','Export board','','download'):''}
  ${edit&&panelUI.tab==='work'?pnBtn('capacity','Capacity','','settings'):''}</div>
  <div id="pn-content"></div>
@@ -144,6 +148,7 @@ function pnGroups(){
   <div class="pn-info">${p.review?`<span>${esc(p.reviewReason)}</span>`:`<span>Led by <b>${esc(m?.name||'Unassigned')}</b></span>
   <span class="pn-stack">${team.slice(0,4).map((x,j)=>pnChip(x.name,j)).join('')}${team.length>4?`<span class="pn-chip">+${team.length-4}</span>`:''}</span>`}</div>
   <div class="pn-workline"><span>${busy} active · ${tasks.length} tasks</span><span>${p.review?'Review scope':p.gaps.length?p.gaps.length+' staffing gaps':team.length+' on panel'}</span></div>
+  ${panelReportLink(d,p)}
   <footer>${pnBtn('roster',p.review?'Check access':'Roster',p.id)}${p.review?'':pnBtn('panelQueue','Queue',p.id)}${d.canEdit&&!p.review?pnBtn('plan','Plan',p.id,'spark','pn-soft'):''}</footer></article>`
  }
  return ['project','office'].map(kind=>{
@@ -160,7 +165,10 @@ function pnContent(){
  const persons=t=>`<span>${esc(pnName(pnPane(t.panelId),t.owner))}</span><small>Review · ${esc(pnName(pnPane(t.panelId),t.reviewer))}</small>`;
  const title=t=>`<strong>${esc(t.title)}</strong> <small>${esc(pnPanelName(pnPane(t.panelId)))}${t.version?' · v'+t.version:''}</small>`;
  const ids=new Map(d.tasks.map(t=>[t.id,t]));
- if(panelUI.tab==='teams'){area.innerHTML=pnGroups();return}
+ if(panelUI.tab==='roadmap')return pnRoadmap(area,d,tasks);
+ if(panelUI.tab==='reports'){area.innerHTML=briefReceipts(d);return}
+ if(panelUI.tab==='notes'){area.innerHTML=briefNotes(d);return}
+ if(panelUI.tab==='teams'){area.innerHTML=briefRunLink(d)+pnGroups();return}
  if(panelUI.tab==='audit'){
   const entries=d.audit.filter(e=>!panelUI.filter||panelUI.filter===e.panelId||panelUI.filter===e.targetPanelId).sort((a,b)=>b.at.localeCompare(a.at));
   const runs=d.runs.filter(r=>r.ids.some(id=>tasks.some(t=>t.id===id))).slice().reverse();
@@ -273,9 +281,9 @@ function panelRun(ids){
  const tasks=ids.map(id=>panelUI.data.tasks.find(t=>t.id===id));if(!tasks.every(t=>t?.status==='reserved'))return toast('Reserve ready tasks before dispatch.');
  const cap=c=>Math.min(1024,Number(c.extra.maxTokens)||1024);
  pnForm('Run with Donna','Review the assignments and model limits. This sends the selected tasks to your provider for drafting.',
-  tasks.map(t=>`<div class="pn-review"><strong>${esc(t.title)}</strong><small>${esc(pnName(pnPane(t.panelId),t.owner))} · ${t.depends.length} approved inputs</small></div>`).join('')+
+  tasks.map(t=>`<div class="pn-review"><strong>${esc(t.title)}</strong><small>${esc(pnName(pnPane(t.panelId),t.owner))} · ${t.depends.length} approved inputs</small>${briefPacketPreview(t)}</div>`).join('')+
   pnField('Model',pnSelect('Model','credentialId',models.map(c=>[c.id,c.label+' · '+c.model+' · '+cap(c)+' output tokens each']),selectedCredential))+
-  `<p>Each request includes the brief, acceptance checks, file paths and approved inputs from the same panel. Responses become drafts for human review. No files are executed.</p><label class="pn-check"><input required type="checkbox" name="confirmed">I approve ${ids.length} model call${ids.length===1?'':'s'} at my provider’s rates, including input tokens.</label>`,
+  `<p>Each request includes the brief, acceptance checks, paths, approved inputs and up to six eligible notes from the same panel. Open Shared notes before confirming to check model context. Responses become drafts for human review. No files are executed.</p><label class="pn-check"><input required type="checkbox" name="confirmed">I approve ${ids.length} model call${ids.length===1?'':'s'} at my provider’s rates, including input tokens.</label>`,
   'Run selected tasks',a=>{const c=models.find(c=>c.id===a.credentialId);return panelCommand({op:'dispatch',credentialId:c.id,model:c.model,limit:cap(c),ids,confirmed:a.confirmed==='on'})})
 }
 function panelDraft(id){

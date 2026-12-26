@@ -23,7 +23,7 @@ function showPanelTask(taskId) {
   const allowEdits = is('ready','blocked','paused','failed');
   const canRevise = is('running','review','verified','offered');
   const canUndo = is('review','verified','offered');
-  const candidates = is('ready') && !task.depends.length ? data.tasks.filter(t =>
+  const candidates = is('ready') && !task.depends.length && !data.notes?.some(n=>n.panelId===task.panelId&&n.shareWithAgents) ? data.tasks.filter(t =>
     t.status === 'verified' && t.panelId === panel.id && t.owner === task.owner &&
     t.title === task.title && t.inputs === task.inputs && t.checks === task.checks &&
     JSON.stringify(t.assets) === JSON.stringify(task.assets) && !t.depends.length &&
@@ -113,6 +113,7 @@ function showPanelTask(taskId) {
     task.handoff && section('<h3>Accepted handoff</h3><dl>'+line('Transferred',when(task.handoff.at))+line('Revision',task.handoff.version)+line('Next action',task.handoff.next)+line('Risks',task.handoff.risks)+'</dl>'),
     transfer(),
     reusable && edit && note('A verified version matches the assigned owner, brief, files and acceptance checks. Review it before choosing to reuse it.'),
+    section('<h3>Team context</h3><div class="pd-buttons">'+pnBtn('notesFor','Shared notes',panel.id)+(edit?pnBtn('taskNote','Add task note',task.id):'')+'</div>'),
     proof(latest),
     section(`<h3>Work brief</h3><dl>${line('Inputs',task.inputs)}${line('Acceptance',task.checks)}${line('Files and assets',task.assets?.join('\n'))}${line('Estimate',task.estimate && task.estimate+' min')}${line('Skill',task.skill || task.specialty)}${line('Task ID',taskId)}</dl>`),
     dependencyList('Depends on', task.depends || []),
@@ -380,4 +381,3 @@ function showPanelTask(taskId) {
   bind();
   renderTab('overview');
 }
-

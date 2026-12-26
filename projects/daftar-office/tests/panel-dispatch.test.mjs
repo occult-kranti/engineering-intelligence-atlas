@@ -68,7 +68,7 @@ beforeEach(async()=>{
     return respond(packet);
   };
   env={DB:database(),VAULT_KEY:'a'.repeat(64)};
-  for(const migration of ['0000_donna','0001_bridge_jobs','0002_panel_boards'])
+  for(const migration of ['0000_donna','0001_bridge_jobs','0002_panel_boards','0003_office_runs'])
     env.DB._db.exec(readFileSync('drizzle/'+migration+'.sql','utf8'));
   fixture={id:workspaceId,name:'Test office',
     companies:['co1','co2'].map((id,i)=>({id,name:'Office '+i,color:'#123456',x:i*500,y:0,w:430,h:330,

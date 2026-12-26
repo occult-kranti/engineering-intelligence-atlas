@@ -855,15 +855,16 @@ function drawHistory(){
  const q=$('findHistory').value.trim().toLowerCase();const dest=$('historyList');dest.replaceChildren();
  $('histNote').textContent=(saveHistory?'The latest 75 translations are saved in this browser.':'History is paused. Existing entries are still available.');
  $('clearHistory').disabled=!list.length;
- for(const r of list.filter(r=>[r.raw,r.intent,r.tool,r.technical].join(' ').toLowerCase().includes(q))){
+ for(const r of q?list.filter(r=>[r.raw,r.intent,r.tool,r.technical].join(' ').toLowerCase().includes(q)):list){
   const wrap=node('div','histitem'),btn=node('button','reopen'),del=node('button','icon');
   btn.append(node('p','',r.intent),node('small','',r.tool+' · '+new Date(r.time).toLocaleString()));
-  btn.onclick=()=>{stopVoice();reset();current=r;idea.value=r.raw;idea.scrollTop=0;for(const k of ['tool','style','creativity'])$(k).value=r.opt[k];count();renderOutput();$('historyDialog').close();scrollInto(document.querySelector('.controls'))};
+  btn.onclick=()=>{stopVoice();reset();current={...r,opt:{...r.opt}};idea.value=r.raw;idea.scrollTop=0;for(const k of ['tool','style','creativity'])$(k).value=r.opt[k];count();renderOutput();$('historyDialog').close();scrollInto(document.querySelector('.controls'))};
   del.title='Remove entry';del.setAttribute('aria-label','Remove entry');del.innerHTML=icon('trash');del.onclick=()=>{list=list.filter(i=>i.id!==r.id);set('history',list);drawHistory()};
   wrap.append(btn,del);dest.append(wrap);
  }
  if(!dest.children.length)dest.append(node('p','info',q?'No matching translations.':'Your first translation will appear here.'));
 }
+$('historyDialog').addEventListener('close',()=>{if(!$('historyDialog').open)$('historyList').replaceChildren()});
 $('history').onclick=()=>{$('findHistory').value='';drawHistory();$('historyDialog').showModal()};
 $('findHistory').oninput=drawHistory;
 $('clearHistory').onclick=()=>{if(confirm('Remove all saved translations from this browser?')){list=[];set('history',list);drawHistory()}};
@@ -970,13 +971,15 @@ $('voice').onclick=()=>{
  try{active.start();idea.readOnly=true;$('voice').classList.add('live');$('voice').setAttribute('aria-pressed','true');$('voice').querySelector('span').textContent='Stop listening'}
  catch{stopVoice();error('Voice input could not start. Check microphone permissions.')}
 };
-window.addEventListener('pagehide',stopVoice);
+window.addEventListener('pagehide',()=>{stopVoice();stopHandoff?.()});
 function openHandoff(){
  $('handoffText').value=activeStyle()==='Simple'?current.simple:current.technical;
  $('handoff').showModal();
 }
 $('copyDraft').onclick=()=>copyText($('handoffText').value,$('copyDraft'));
+let stopHandoff=null;
 $('draftGo').onclick=()=>{
+ stopHandoff?.();
  const text=$('handoffText').value.trim(),id=$('recipient').value;
  if(!text||text.length>8000){$('draftInfo').textContent='Edit this draft to between 1 and 8,000 characters for Donna chat.';return}
  if(embedded){
@@ -986,7 +989,9 @@ $('draftGo').onclick=()=>{
  const dest=window.open(DAFTAR+'/?setup=yap','_blank');
  if(!dest){$('draftInfo').textContent='Pop-up blocked. Allow pop-ups or copy the draft into Daftar.';return}
  const notice=$('draftInfo');notice.textContent='Waiting for your private Daftar workspace to open…';
- const stop=()=>{window.removeEventListener('message',listener);clearTimeout(timer)};
+ const stop=()=>{window.removeEventListener('message',listener);clearTimeout(timer);
+  $('handoff').removeEventListener('close',stop);if(stopHandoff===stop)stopHandoff=null};
+ stopHandoff=stop;
  const listener=e=>{
   if(e.origin!==DAFTAR||e.source!==dest)return;
   if(e.data==='yap:ready'){dest.postMessage({type:'yap:draft',text,id},DAFTAR)}

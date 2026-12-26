@@ -2,6 +2,36 @@
 
 A zoomable 2.5D office and flat floorplan, private Sites app, and account-scoped Donna control center.
 
+## Roadmap and agent communication
+
+Open **Agent reports** for the latest Donna assignment check, specialist work and independent review. Open a row to see its timeline, findings, next owner and receipt hashes. A field report is scoped to one workspace and one panel. It is separate from a task in Work queue. Accepting the report confirms the submitted material within the reviewer's stated scope. It does not launch unrelated work.
+
+Use **Roadmap** to switch between office links and the task map. Filter a goal and open an assignment to inspect its prerequisites, critical path and current version. A team with no queued goal still has an office map. Choose **Plan next step** on an accepted report to start a plan from the recommended action.
+
+Use **Shared notes** to write a brief, decision, blocker, handoff or result. Select the panel and optionally the exact task. State the context, the next action and its owner. A written handoff communicates information. Only an accepted task offer transfers ownership. The author or an owner can archive notes. Changes to assignment or revision make a linked note stale. A move to a different scope hides it.
+
+**Use as background** prepares an editable note from a reviewed delivery. Check its contents before posting. Model sharing is off by default. When enabled, a task may receive up to six recent applicable notes within 3,600 serialized characters. Inspect the attached notes before confirming the provider request. Changes during dispatch invalidate the draft. A panel that has used model context requires a fresh review instead of automatically reusing an earlier answer.
+
+The visible dashboard checks revisions every 20 seconds. It preserves an open form, stops when hidden and releases the graph observer on navigation. The panel view can be opened directly with `?view=roadmap`, `?view=reports`, `?view=notes` or `?view=work`.
+
+### Operations and evidence
+
+Site operations live in a separate `office_runs` table. Only signed-in members can read their workspace's current reports in the dashboard. A deployment may also authorize a limited service run for a private site. The service is disabled by default. It requires private Sites service access plus an expiring, run-specific production secret with exact workspace and owner bindings and approved specialist labels. Never place secrets in the browser or repository. Remove the grant on completion and deploy the updated configuration. A service run can check roster and assignment metadata and record its own results. It cannot act as a signed-in editor, alter personal boards, start provider jobs or change floor permissions.
+
+Donna relays authorized deliverables to a different reviewer. The service checks delivery hashes and roles on submission. The coordinating operator records the actual author's identity. These are content digests and operator-attributed receipts, not digital signatures by individual agents. Keep exports private.
+
+Run `node scripts/check-release.mjs` after building to validate source integrity, syntax, assembled code, prompt markers and the migration schema. Run `node --expose-gc scripts/check-office-run.mjs --memory < board.json` on a real board export to recompute delivery and review digests and measure retained heap across repeated read-only passes. The measurement covers Node receipt processing only.
+
+
+### Shared information and version control
+
+The canonical public reference list is [shared/atlas.json](shared/atlas.json). Edit it on a branch, keep one record for each kind and name, run the release checks and review the Git diff before merging into main. Distinct tools can refer to the same guide. Revert a reviewed commit to restore an older catalog. The packaged list remains available during a network outage.
+
+Open **Tools & references** to read main. **Sync from GitHub** checks the current revision again. The picker shows the revision and source, renders 30 rows at a time and adds provenance when you choose a reference for a draft. The server uses a fixed read-only public path. It validates the returned size, schema, allowed URLs and Git blob ID. A worker keeps one reference revision for five minutes, or the included fallback for 30 seconds. The reference status is available at `/reference-version.json`. Reading a reference confers no authority to run it.
+
+Store changes to code, public prompts, shared guides and the non-sensitive catalog in Git. Keep private work, notes, agent context, approvals, history and credentials inside the authorized workspace. The public repository contains no live office snapshots. The workspace revision guard handles simultaneous edits and the message receipt prevents replay. Repeated active notes with the same scope and content are rejected. The system preserves prior drafts, revisions and historical records.
+
+
 ## Agent panels
 
 The signed-in home page shows team panels. Use **Office floor** to return to the canvas. The workspace switcher shows coverage separately for each authorized workspace, even when names match.

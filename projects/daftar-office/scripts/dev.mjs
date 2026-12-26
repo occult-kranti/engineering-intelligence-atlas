@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {database} from './d1-local.mjs';
 mkdirSync('.sites-runtime',{recursive:true});
 const DB=database('.sites-runtime/preview.sqlite');
-const tables=['workspaces','bridge_jobs','panel_boards'];
+const tables=['workspaces','bridge_jobs','panel_boards','office_runs'];
 const applyMigrations=()=>readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort().forEach((path,i)=>{
  if(!DB._db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(tables[i]))DB._db.exec(readFileSync('drizzle/'+path,'utf8'));
 });
