@@ -7,7 +7,7 @@ const template = JSON.parse(readFileSync(
   new URL('../skills/yap-convertor/references/office-managers.json', import.meta.url), 'utf8'
 ));
 const options = [
-  ['targetTool', ['Claude Code', 'Blender', 'Sand3D', 'Sculta', 'Pixelcore', 'Qwen-SVG',
+  ['targetTool', ['Claude Code', 'Blender', 'Sand3D', 'Sculta', 'Vork', 'Pixelcore', 'Qwen-SVG',
     'Unity/Godot', 'Image AI', 'Video AI', 'General']],
   ['style', ['Both', 'Simple', 'Technical']],
   ['creativity', ['Fill Blanks For Me', 'Keep My Idea Exactly', 'Go Wild']]

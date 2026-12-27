@@ -7,6 +7,7 @@
 <title>Yap Convertor · Prompt Translator</title>
 <meta name="description" content="Turn rough ideas into simple and technical prompts, pick a target tool, and learn the words behind the result.">
 <script>
+
 /* Optional configuration for your private local copy.
    Leave API_KEY blank for the offline dictionary. Prefer entering your key
    in Settings for one tab only. Never ship a key in a hosted HTML file. */
@@ -17,8 +18,12 @@ const SYSTEM_PROMPT = `You are Translator. Rewrite the user's rough brief into a
 {"intent":"1 or 2 clean sentences","simple":"standalone plain English prompt","technical":"standalone precise prompt","words":[{"term":"exact phrase used in technical","meaning":"one short everyday explanation"}]}
 Write both versions so they can be compared. Respect the requested display preference. Select five distinct terms, exactly as written in the technical prompt, and explain them without jargon. Preserve subject, vibe, references, counts, units, constraints, explicit exclusions, and what they are stuck on. Never assert that a reference you have not seen has particular features. Remove verbal filler and request scaffolding. Do not answer the prompt. Use the user's language unless they request another.
 If the target is ambiguous, choose an appropriate workflow and flag it as a default. Explicit controls take precedence over suggestions in the brief. If needed, describe the handoff between tools. Never invent tool options or API calls. Only use relevant parts of the following dictionary, adapted to the target and requirements. Never turn negated traits into requirements.
-For Keep My Idea Exactly, add no new ideas, keep unspecified creative choices open and only translate into relevant implementation terms. For Fill Blanks For Me, add a few useful, concrete missing settings. For Go Wild, propose an ambitious but compatible optional variation, separated from the base request. Mark EACH assumption or added parameter [DEFAULT: value] so it is easy to change. Preserve user-specified values exactly. Give implementation steps and testable checks in the technical version. Blender needs bpy, shader nodes, and renderer settings. Sand3D and Sculta need parameter names, relevant material slots and an export format. A batch request needs repeatability, controls and verification.`;
+For Keep My Idea Exactly, add no new ideas, keep unspecified creative choices open and only translate into relevant implementation terms. For Fill Blanks For Me, add a few useful, concrete missing settings. For Go Wild, propose an ambitious but compatible optional variation, separated from the base request. Mark EACH assumption or added parameter [DEFAULT: value] so it is easy to change. Preserve user-specified values exactly. Give implementation steps and testable checks in the technical version. Blender needs bpy, shader nodes, and renderer settings. Sand3D and Sculta need parameter names, relevant material slots and an export format. A batch request needs repeatability, controls and verification. For illustrated cels use color-managed layers, acting and timing instead of imposing PBR. For a linear children’s film use a spoken cue, a genuine response window and a timed reveal only when participation is requested. Keep a real game’s input and state tests separate. For headless work distinguish geometry creation from rendering, verify runtime and license, and never provision compute. Sand3D uses bpy. Sculta has CPU previews. Vork needs compatible graphics hardware. Choose the smallest relevant toolset. Treat performance numbers as user requirements or editable hypotheses, never universal device guarantees. Separate scene modeling, shader inputs, lighting, compositing and display transforms. Never stack tone maps or assert that an unsupported feature is installed.`;
 const PROMPT_DICTIONARY = {
+ "cartoon, cel or 2.5D":"Model sheet, cel layers, posed silhouettes, exposure sheet, contact pose, overlapping motion, restrained parallax and native palette.",
+ "mobile console quality":"Profile sustained loads, frame pacing, GPU or CPU bottlenecks, shader and texture cost, memory and touch safe areas.",
+ "code-first geometry":"Use independent named parts, units, pivots and materials. Test an exported prop before instancing. Preserve the current environment.",
+ "engine add-ons":"Check compatibility and declared dependencies. Wicked Engine is standalone. Terrain3D and Voxel Tools target Godot. Use Effekseer, Material Maker or ozz-animation only for explicitly relevant effects, surfaces or motion.",
  "make it realistic":"Procedural textures, normal map, roughness, soft shadows, ambient occlusion, reflections, ACES/AgX tone mapping. Consider golden hour sun, subsurface scattering, volumetric fog, bloom and motion blur only if compatible.",
  "glow or neon":"Emissive material, bloom, rim light, volumetric haze, light falloff.",
  "not lag or smooth":"Profile frame times, LODs, meshoptimizer, GPU instancing, baked lighting, draw call budget, dynamic resolution.",
@@ -28,6 +33,9 @@ const PROMPT_DICTIONARY = {
  "pixel art but lit":"Pixelcore, 480x270 if unspecified, computed key light, lamps, shadows, haze, bloom, palette snap.",
  "edit it later easily":"For vector art use Qwen-SVG, paths, transforms, editable code instead of raster pixels. For models expose parameters and materials."
 };
+
+
+
 </script>
 <!-- CSS utilities only. The inlined base styles keep the standalone app usable offline. -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/utilities.min.css" media="print" onload="this.media='all'">
@@ -206,7 +214,7 @@ details b{color:var(--accent)}
 </div></header>
 <main class="shell">
  <section aria-label="Prompt settings" class="controls grid">
- <label class="control"><span>Target tool</span><span class="selectwrap"><i data-i="box"></i><select id="tool"><option>Auto-detect</option><option>Claude Code</option><option>Blender</option><option>Sand3D</option><option>Sculta</option><option>Pixelcore</option><option>Qwen-SVG</option><option>Unity/Godot</option><option>Image AI</option><option>Video AI</option><option>General</option></select><i data-i="chev"></i></span></label>
+ <label class="control"><span>Target tool</span><span class="selectwrap"><i data-i="box"></i><select id="tool"><option>Auto-detect</option><option>Claude Code</option><option>Blender</option><option>Sand3D</option><option>Sculta</option><option>Vork</option><option>Pixelcore</option><option>Qwen-SVG</option><option>Unity/Godot</option><option>Image AI</option><option>Video AI</option><option>General</option></select><i data-i="chev"></i></span></label>
  <label class="control"><span>Output style</span><span class="selectwrap"><i data-i="layers"></i><select id="style"><option>Simple</option><option>Technical</option><option selected>Both</option></select><i data-i="chev"></i></span></label>
  <label class="control"><span>Creativity</span><span class="selectwrap"><i data-i="spark"></i><select id="creativity"><option>Keep My Idea Exactly</option><option selected>Fill Blanks For Me</option><option>Go Wild</option></select><i data-i="chev"></i></span></label>
  </section>
@@ -286,7 +294,6 @@ details b{color:var(--accent)}
 <dialog id="fallbackCopy" aria-labelledby="manualTitle"><div class="modalhead flex items-center justify-between"><h2 id="manualTitle">Select and copy</h2><button class="icon" data-close aria-label="Close copy view"><i data-i="x"></i></button></div><div class="modalbody"><textarea class="textinput" id="manualText" readonly aria-label="Text to copy"></textarea></div></dialog>
 <div role="status" aria-live="polite" id="toast"></div>
 <script>
-
 const $ = id => document.getElementById(id);
 const ICONS = {
  book:'<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
@@ -450,6 +457,12 @@ const TOOLKIT = {
       'fps': 'Frames per second, the number of images shown each second.',
       '16:9': 'A wide frame with 16 units of width for every 9 units of height.'
     }
+  },
+  'Vork': {
+    brief:'Write a versioned Vork scene. Check available rendering hardware and the license of the pinned build before running it. Name every layer and keyframe.',
+    checks:'Check a preview frame, the alpha channel and frame pacing before exporting. Compare cold start and repeat render times.',
+    defaults:['Keep a local scene and record its dependencies.'],
+    terms:{'Vork':'A code-driven motion graphics and 3D renderer.','scene':'A description of the objects, lights and camera.','layer':'One independently adjustable piece of the picture.','keyframe':'A value saved at a specific point in time.','alpha channel':'The transparency stored for each pixel.','cold start':'Time to launch the renderer and produce the first result.','dependencies':'Libraries, files and tools needed to reproduce the render.'}
   },
   'General': {
     brief: 'Identify the intended audience, available inputs and required output format. Keep assumptions separate from constraints and define observable acceptance criteria.',
@@ -837,20 +850,201 @@ function imperative(s){
  if(/^(?:my |it |this |the .+ (?:is|looks|feels|won't)|i |why |what |how |where |is |we )/i.test(raw))return finish('Address this request — '+raw);
  return finish('Create '+raw);
 }
+// Deliberately keep this vocabulary inside the offline core shared with the CLI.
+const STUDIO_TOPICS = [
+ {name:'Animation · acting and child-led discovery',terms:{
+   'cel layers':'Separate drawings of figures, props and scenery that can move independently.',
+   'model sheet':'Reference poses and colors that keep a character consistent.',
+   'orthographic camera':'A view where moving an object farther away does not shrink it.',
+   'parallax':'Nearby layers travel farther than distant layers during a camera move.',
+   'contact pose':'The instant a foot or paw meets the floor.',
+   'follow-through':'An ear, braid or sleeve keeps moving briefly after the main action stops.',
+   'exposure sheet':'A list of the drawings and sounds due on each frame.',
+   'cue sheet':'An ordered list of prompts, timing and reveals.',
+   'response window':'The stretch of time reserved for a viewer to answer.',
+   'reveal':'The moment the audience sees the answer.',
+   'continuity':'Keeping motion, eyelines and props coherent across cuts.',
+   'animatic':'A cut of timed storyboard images used to test pacing before full animation.',
+   'silhouette':'The outer shape that makes a pose recognizable even without detail.'
+ }},
+ {name:'Surface, light and color',terms:{
+   'tangent space':'A frame of reference aligned with each patch of a surface.',
+   'Non-Color':'Read numerical texture values without applying the image color curve.',
+   'view transform':'The conversion from working color values to a chosen display appearance.',
+   'Standard':'A display option useful for preserving already graded illustrations.',
+   'AgX':'A display transform that rolls very bright values into a smaller range.',
+   'ACES':'A color workflow that needs compatible input, working and output transforms.',
+   'Material Maker':'A procedural texture editor for generating images to apply to surfaces.',
+   'shader ramp':'A mapping from light intensity to a chosen set of colors.',
+   'glare':'An image-space glow or flare around selected bright details.'
+ }},
+ {name:'Motion and engine choices',terms:{
+   'fixed timestep':'An equal amount of simulated time in each update, regardless of display refresh.',
+   'restitution':'How much speed perpendicular to a surface returns after a bounce.',
+   'collision proxy':'Simple geometry that handles touches instead of every visible triangle.',
+   'contact point':'The position where two objects meet.',
+   'penetration':'Unintended overlap of two solid surfaces.',
+   'Detour':'The part of Recast Navigation that searches for routes on the baked map.',
+   'Voxel Tools':'An optional Godot module or extension for editing volumes of terrain.',
+   'Wicked Engine':'A standalone C++ engine for real-time 3D projects.',
+   'ozz-animation':'A C++ library for playing and combining skeletal motion clips.',
+   'Effekseer':'A tool for making reusable particle effects.',
+   'overdraw':'How many times the same screen area is shaded in one frame.'
+ }},
+ {name:'Mobile production · Unity and Godot',terms:{
+   'URP':'Universal Render Pipeline, a Unity rendering path with tunable quality and cost.',
+   'Shader Graph':'A node editor for building shaders in a supported Unity render pipeline.',
+   'Addressables':'A Unity package that loads assets by name and tracks their use.',
+   'ProBuilder':'A Unity tool for quickly trying level geometry and sight lines.',
+   'texture atlas':'An image holding several smaller textures to share material setup.',
+   'frame pacing':'How evenly frames reach the display.',
+   'sustained load':'A long enough test to expose heating and resource accumulation.',
+   '95th percentile':'The frame duration that 95 percent of recorded frames meet or beat.',
+   'safe area':'Screen space that avoids notches, rounded corners and system gestures.'
+ }},
+ {name:'Geometry by code',terms:{
+   'Sand3D':'A Python library for building named components and assemblies on Blender’s bpy.',
+   'Sculta':'A geometry engine with scripted solids, validation and CPU previews.',
+   'Sculta-Pipe':'The language used to describe and check Sculta models.',
+   'manifold':'A mesh whose surface joins consistently without ambiguous edges.',
+   'clearance':'The available gap between moving or adjacent parts.'
+ }}
+];
+
+// Apply these rules to generated advice only. Always preserve the user's exact constraints.
+function studioGuard(neg){
+ const banned=[
+  /\bbloom\b/i,/\b(?:haze|fog)\b/i,/\bmotion blur\b/i,/\b(?:ambient occlusion|ao)\b/i,
+  /\bnormal maps?\b/i,/\breflections?\b/i,/\bsubsurface scattering\b/i,/\broughness\b/i,
+  /\bcycles\b/i,/\beevee\b/i,/\bACES\b/i,/\bAgX\b/i,/\bparallax\b/i,/\bshaders?\b/i,
+  /\bsand ?3d\b/i,/\bsculta\b/i,/\bvork\b/i,/\bjolt\b/i,/\bmeshoptimizer\b/i,/\brecast\b/i,
+  /\bterrain ?3d\b/i,/\bvoxels?\b/i,/\beffekseer\b/i,/\bfastnoise\s*lite\b/i,/\bmaterial maker\b/i,
+  /\b(?:glb|gltf)\b/i,/\bstl\b/i,/\bparticle[s]?\b/i,/\b(?:pbr|principled bsdf)\b/i,
+  /\b(?:realtime|real-time) shadows\b/i,/\b(?:GPU|graphics card)\b/i,/\bshimmer\b/i,
+  /\b(?:neon|glow)\b/i,/\b(?:dynamic resolution)\b/i,/\b(?:ProBuilder)\b/i,/\bAddressables\b/i,
+  /\bShader Graph\b/i,/\bozz(?:-animation)?\b/i,/\bWicked Engine\b/i
+ ].filter(re=>re.test(neg));
+ if(/(?:^|[,;]|\band\b|\bor\b)\s*(?:any |all )?shadows?\s*(?:$|[,;]|\band\b|\bor\b)/i.test(neg))banned.push(/\bshadows?\b/i);
+ if(/\b(?:(?:external|extra|new|third[- ]party)\s+)?(?:plugins?|dependencies|packages?|libraries|add-ons?|middleware)\b/i.test(neg))
+  banned.push(/Jolt|meshoptimizer|Recast|Terrain3D|FastNoiseLite|Effekseer|Material Maker|Voxel Tools|ozz-animation|ProBuilder|Addressables/i);
+ if(/\b(?:blur|blurry)\b/i.test(neg))banned.push(/\bmotion blur\b/i);
+ return s=>s.split(/(?<=[.!?])\s+/).filter(line=>!banned.some(re=>re.test(line))).join(' ');
+}
+function studioPlan({tool,b,pos,neg,concepts}){
+ const input=pos+' '+b.target, has=re=>re.test(input), concept=id=>concepts.some(c=>c.id===id);
+ const cel=has(/\b(?:2[.]5[- ]?d|2d animation|cartoons?|cel[- ]?(?:animation|shad\w*)|hand[- ]drawn|toon[- ]?shad\w*)\b/i);
+ const film=cel||has(/\b(?:film|animation|movie|episode|storyboard|cartoon|animatic|animated short|kids? video)\b/i);
+ const game=tool==='Unity/Godot'||has(/\b(?:gameplay|playable|game|unity|godot|URP|Wicked Engine)\b/i);
+ const child=has(/\b(?:kids?|preschool\w*|children|toddlers?|bachch?e|bachchon|child[- ]friendly)\b|बच्च|बच्चे/i);
+ const unity=has(/\b(?:Unity|URP|Addressables|ProBuilder|Shader Graph)\b/i),godot=has(/\b(?:Godot|Terrain3D|godot_voxel)\b/i);
+ const mobile=has(/\b(?:mobile|phone|Android|iOS|iPhone|tablet|URP|touchscreen)\b/i);
+ const motion=has(/\b(?:physics|weight|weightless|float(?:ing|y)|bounce\w*|gravity|fall(?:ing)?|rolling|ball|slid(?:ing|e)|feet|paws?|walk cycle|grounded)\b/i);
+ const check=[],lines=[],plain=[],replace={},guard=studioGuard(neg);
+ const filmOnly=film&&!game;
+ if(cel){
+  plain.push('Keep the original character shapes and colors readable, even in a small preview.');
+  lines.push('Match the model sheet and separate foreground, characters, props and background into cel layers. Check the silhouette at thumbnail size.');
+  if(!has(/\b(?:locked|static|fixed)(?:[- ]off)? camera\b/i)&&!/camera|movement|motion|parallax/i.test(neg)&&has(/\b(?:depth|parallax|2[.]5|pan|camera move|dolly)/i))
+    lines.push('Use an orthographic camera and offset the near layer farther than the background for parallax. Keep the focal point stable during the move.');
+  if(has(/\b(?:shader|lighting|shade\w*|light|shadow\w*|gloss|depth)\b/i))
+    lines.push('Shape light with a shader ramp. Keep eyes and contour colors stable and use short contact shadows only where surfaces touch.');
+  if(filmOnly)check.push('Compare the same exposure at output size and phone size for outline flicker, clipping and color drift.');
+ }
+ if(filmOnly&&has(/\b(?:animation|animate|walk|motion|rig|paws?|foot|feet|episode|animat\w+)\b/i)){
+   lines.push('Mark each contact pose on the exposure sheet. Lock planted points in world space. Delay follow-through until after the main turn and inspect continuity across the cut.');
+   if(concept('smooth'))replace.smooth='Compare the first, middle and last exposure for continuity. Check the delivered frame cadence against the exposure sheet.';
+ }
+ if((film||game||has(/\b(?:story|script|kahani)\b/i))&&child){
+   plain.push('Make the question easy to understand aloud. Give the child time to answer before showing what happens.');
+   lines.push('Build a spoken animatic around one clear goal, an observable clue and its payoff. Keep the requested language and let the action demonstrate the idea.');
+   if(!/question|interaction|interactive|pause|response window|waiting|reveal/i.test(neg)&&has(/\b(?:ask|wait|pause|interactive|play[- ]along|choice|choices|clue|answer|response|guess|prompt|quie\w*|question\w*)\b/i)){
+    lines.push('Use a cue sheet for the question, response window and reveal. When there are choices, give each equal prominence until the answer. Test the pause with a read-aloud and make its duration editable.');
+    if(game)lines.push('Accept one valid input per question. Test double taps, timeout, replay and resume. Reset the cue state between rounds.');
+    else lines.push('Use a timed reveal in the linear video. Invite pointing or speaking without implying that the player detects an answer.');
+    check.push('Seek through each response window and confirm sound, captions and animation give away nothing early.');
+   }else plain.pop();
+ }
+ if(motion||concept('physics')){
+  if(filmOnly||cel||has(/\b(?:bounce\w*|ball|gravity|roll\w*|rigid[- ]?bod\w*|physics|collision\w*)\b/i)){
+    lines.push('Mark the contact point and scale. Use a fixed timestep for simulation. Check penetration at impact and drift at rest.');
+    if(has(/\b(?:ball|bounce\w*|gravity|collision\w*|restitution)\b/i))lines.push('Tune restitution from rebound height. Check that an unpowered bounce loses energy on a passive surface and settles without jitter.');
+    if(filmOnly)lines.push('Bake the approved motion to editable keys. Scrub through contact at the delivery frame rate.');
+    if(game)check.push('Replay identical inputs at different display rates and compare contact times and final positions.');
+  }
+ }
+ if(filmOnly||(!has(/\b(?:break\w*|destr\w*|crash\w*|smash\w*|shatter\w*|debris)\b/i)&&concept('physics')))
+   replace.physics='Use a collision proxy sized to the visible shape. Check contact from the final camera and verify the object does not pass through its support.';
+ if(tool==='Sand3D'||has(/\bsand ?3d\b/i)){
+   lines.push('Build named Sand3D components over bpy. Set units explicitly and verify a known dimension after import. Test the Python and bpy version pair in isolation.');
+ }
+ if(tool==='Sculta'||has(/\bsculta\b/i)){
+   lines.push('Describe the solids in Sculta-Pipe. Verify a closed manifold for each solid, measure clearance and inspect a CPU preview before export.');
+ }
+ if(tool==='Vork'&&(has(/\b(?:cpu[- ]only|without a gpu)\b/i)||/gpu|graphics card/i.test(neg)))
+   check.push('Flag the missing graphics hardware as a blocker for this local render. Do not provision a remote service.');
+ if(has(/\b(?:material maker|material-maker|procedural material\w*|texture authoring)\b/i))
+   lines.push('In Material Maker, bake maps in object space or locked UV coordinates. Match scale between variants and check the moving camera for texture crawl.');
+ if(has(/\b(?:effekseer|sparkles?|particle\w*|dust trails?)\b/i)){
+   let app=has(/effekseer/i)?'Use Effekseer to isolate':'Isolate';
+   lines.push(app+' the emitter and cap its lifetime. Check overdraw at the busiest moment. Keep bright effects clear of faces and clues.');
+ }
+ if(has(/\bwicked ?engine\b/i))lines.push('Treat Wicked Engine as a standalone C++ runtime. Benchmark rasterized lighting first and gate hardware ray tracing on device support.');
+ if(has(/\bozz[- ]?animation\b/i))lines.push('For ozz-animation, check skeleton compatibility, sample the clips and compare root displacement while blending walk into rest.');
+ if(has(/\b(?:recast|detour)\b/i)||concept('navigation')&&!unity&&!/rac(?:e|ing)|driver/i.test(input))
+   lines.push('Check agent radius before baking. With Recast Navigation, query paths via Detour. Test a narrow opening and a blocked destination separately from perception.');
+ if(has(/\b(?:Jolt|JoltPhysics)\b/i)&&!unity&&!filmOnly)lines.push('Configure Jolt Physics shapes, collision layers and sleep conditions. Test a high-speed crossing and a resting stack.');
+ if(has(/\b(?:meshoptimizer|meshopt)\b/i))lines.push('Use meshoptimizer on a copy of the triangle mesh. Compare vertex reuse and delivery bytes, then inspect UV seams and silhouette at each distance.');
+ if(has(/\b(?:FastNoise\s*Lite)\b/i)&&!concept('world'))lines.push('Use a fixed seed with FastNoiseLite. Sample continuous world coordinates across boundaries and compare adjacent edges.');
+ if(godot&&!unity){
+   if(has(/\b(?:dig|digging|tunnel\w*|caves?|voxel\w*|godot_voxel)\b/i)){
+     lines.push('For editable volumes evaluate Voxel Tools (Zylann/godot_voxel). Check the engine build, remesh a modified chunk and verify its collider after reload.');
+     replace.world='Stream nearby chunks with a repeatable seed. Budget meshing and collision updates separately.';
+   }else if(has(/Terrain ?3D/i)&&!concept('world'))lines.push('Check the Godot 4 extension version before using Terrain3D. Verify terrain region seams, foliage transitions and player collision.');
+ }
+ if(game&&mobile){
+   plain.push('Test the busiest moment on the target phone after it has warmed up.');
+   if(unity)lines.push('For Unity URP, record editor, package versions and graphics API. Profile texture copies and shadow distance before reducing quality. Compare baked lighting on fixed geometry with GPU instancing on repeated props.');
+   lines.push('Measure CPU and GPU frame time under sustained load. Compare the 95th percentile, frame pacing and peak memory before and after one change.');
+   if(has(/\b(?:controls?|touch|joystick|tap|HUD)\b/i))lines.push('Anchor touch targets in the safe area. Check both thumbs, interrupted touches and the shortest supported viewport.');
+   if(has(/\b(?:LOD|texture atlas|grass|low[- ]poly|meshes|polygons?)\b/i))lines.push('Group compatible surfaces into a texture atlas and set LOD transitions by projected size. Inspect popping during a pan.');
+   if(!concept('smooth'))lines.push('Test dynamic resolution only when GPU-bound and supported. Keep text and touch feedback crisp.');
+ }
+ if(unity){
+   if(has(/\b(?:ProBuilder|graybox|greybox|blockout)\b/i))lines.push('Block out scale and camera sight lines in ProBuilder. Use simple collision proxies before dressing the space.');
+   if(has(/\b(?:Shader Graph|custom shader\w*)\b/i))lines.push('Build the requested effect in Shader Graph. Check pipeline compatibility, texture reads and shader variants in a device build.');
+   if(has(/\b(?:Addressables|asset streaming|asset loading|load assets)\b/i))lines.push('With Addressables, track every load and release its handle after the last owner exits. Repeat a load and unload loop and compare memory after each cycle.');
+ }
+ if(has(/\b(?:game logic|state machine|restart|checkpoint|gameplay loop)\b/i))lines.push('Define legal state transitions. Test pause, restart and out-of-order events. Make each reward and completion event fire at most once per run.');
+ return {cel,filmOnly,game,child,mobile,unity,guard,replace,lines:lines.map(guard).filter(Boolean),check:check.map(guard).filter(Boolean),plain:plain.map(guard).filter(Boolean)};
+}
+
 const knownTools=Object.keys(TOOLKIT);
 function resolveTool(selected,b){
- if(selected!=='Auto-detect'&&TOOLKIT[selected])return selected;
+ if(selected!=='Auto-detect'&&knownTools.includes(selected))return selected;
  const target=b.target+' '+b.goal;
- const matches=[['Blender',/\bblender\b/i],['Claude Code',/\bclaude code\b/i],['Sand3D',/sand ?3d/i],['Sculta',/sculta/i],['Qwen-SVG',/qwen[ -]?svg/i],['Pixelcore',/pixelcore/i],['Unity/Godot',/\b(?:unity|godot)\b/i],['Image AI',/image ai/i],['Video AI',/video ai/i],['General',/\bgeneral\b/i]];
+ const matches=[['Vork',/\bvork\b/i],['Blender',/\bblender\b/i],['Claude Code',/\bclaude code\b/i],['Sand3D',/sand ?3d/i],['Sculta',/sculta/i],['Qwen-SVG',/qwen[ -]?svg/i],['Pixelcore',/pixelcore/i],['Unity/Godot',/\b(?:unity|godot)\b/i],['Image AI',/image ai/i],['Video AI',/video ai/i],['General',/\bgeneral\b/i]];
  const pick=t=>matches.find(([k,re])=>re.test(t))?.[0];
- return pick(b.target)||pick(b.goal)||(/svg|vector|logo|icon\b/i.test(target)?'Qwen-SVG':/pixel[- ]?(?:art|platformer|game)/i.test(target)?'Pixelcore':/web ?app|dashboard|website|code|application|bug fix|script|react\b|html\b|api\b/i.test(target)?'Claude Code':/game\b|enemy|enemies|player|playable|platformer|level design|npc|rac(?:e|ing) track/i.test(target)?'Unity/Godot':/3d|render|rickshaw|mesh|shader/i.test(target)?'Blender':/video|footage|movie|animation|clip\b/i.test(target)?'Video AI':/image|photograph|illustrat|poster|portrait/i.test(target)?'Image AI':'General');
+ return pick(b.target)||pick(b.goal)||(/\b(?:URP|Shader Graph|Addressables|ProBuilder|Terrain3D|godot_voxel)\b/i.test(target)?'Unity/Godot':/\b(?:2\.5[- ]?d|cel animation|cartoon)\b/i.test(target)&&!/\b(?:game|gameplay|playable|poster|app)\b/i.test(target)?'Blender':/svg|vector|logo|icon\b/i.test(target)?'Qwen-SVG':/pixel[- ]?(?:art|platformer|game)/i.test(target)?'Pixelcore':/web ?app|dashboard|website|code|application|bug fix|script|react\b|html\b|api\b/i.test(target)?'Claude Code':/game\b|enemy|enemies|player|playable|platformer|level design|npc|rac(?:e|ing) track/i.test(target)?'Unity/Godot':/3d|render|rickshaw|mesh|shader/i.test(target)?'Blender':/video|footage|movie|animation|clip\b/i.test(target)?'Video AI':/image|photograph|illustrat|poster|portrait/i.test(target)?'Image AI':'General');
 }
 function analyze(raw,opt){
- const b=parseBrief(raw), tool=resolveTool(opt.tool,b);
+ const b=parseBrief(raw);
  const wanted=[b.goal,b.must,b.stuck,b.limits,b.platform,b.vibe].join('\n').replace(/[’]/g,"'");
  const negatives=[b.avoid];
- const pos=wanted.replace(/\b(?:not|no|without|avoid|don't(?: want| add| use| make)?|do not(?: add| use| make)?|never(?: add| use)?)\s+(?!lag(?:ging)?\b|dumb\b|slow\b|stutter\b|get stuck\b|blurry\b|by hand\b)([^.,!?\n;]+?)(?=\s+(?:but|instead|and (?:add|make|use|keep|i want))\b|[.,!?\n;]|$)/ig,(m,rest)=>{negatives.push(rest);return ' '});
+ // Join comma-separated exclusion lists only while the next item is a known trait.
+ const clauses=wanted.replace(/\b(?:no|not|avoid|without|never|do(?:n't| not))\s+[^.!?;\n]+/ig,clause=>{
+  const [first,...rest]=clause.split(/,\s*/);
+  if(/^(?:not |no )(?:lag|stutter|slow|dumb)\b/i.test(first))return clause;
+  let joined=first,list=true;
+  for(const item of rest){
+   list=list&&/^(?:(?:or|and)\s+)?(?:GPU|CPU|cloud|plugins?|packages?|bloom|glow|fog|haze|reflections?|normal maps?|subsurface scattering|motion blur|photorealism|realism|neon|shadows?|ambient occlusion|ao|pbr|cycles|eevee|vork|shader[s]?|agx|aces|parallax|optional plugins|jolt|terrain3d|sculta|sand3d|meshoptimizer|particles?)(?=$|\s+(?:or|and|but|instead)\b)/i.test(item);
+   joined+=(list?' or ':', ')+item;
+  }
+  return joined;
+ });
+ const pos=clauses.replace(/\b(?:not|no|without|avoid|don't(?: want| add| use| make)?|do not(?: add| use| make)?|never(?: add| use)?)\s+(?!lag(?:ging)?\b|dumb\b|slow\b|stutter\b|get stuck\b|blurry\b|by hand\b)([^.,!?\n;]+?)(?=\s+(?:but|instead|and (?:add|make|use|keep|i want))\b|[.,!?\n;]|$)/ig,(m,rest)=>{negatives.push(rest);return ' '});
  const neg=negatives.join(' ').toLowerCase();
+ const proposed=resolveTool(opt.tool,{...b,goal:pos.split('\n')[0]});
+ const tool=opt.tool==='Auto-detect'&&neg.includes(proposed.toLowerCase())?'General':proposed;
  const block={realism:/realism|realistic|photoreal/i,glow:/\b(?:glow(?:ing)?|neon)\b/i,world:/endless|big world/i,physics:/physics|destruct/i,vector:/svg|vector/i,loop:/loop/i,camera:/camera movement|camera motion/i,recolor:/recolou?r|change colou?r/i};
  const concepts=CONCEPTS.filter(c=>{
   if(block[c.id]?.test(neg))return false;
@@ -870,12 +1064,13 @@ function pickWords(technical,sources,preferred=[]){
  return result.slice(0,5);
 }
 function localTranslate(raw,opt){
- const {b,tool,concepts,neg,pos,wanted}=analyze(raw,opt);
+ const info=analyze(raw,opt),{b,tool,concepts,neg,pos,wanted}=info;
+ const studio=studioPlan(info), guard=studio.guard;
  if(!b.goal)throw Error('Add your idea in the first line of the template.');
  const has=id=>concepts.some(c=>c.id===id),kit=TOOLKIT[tool];
  const exact=opt.creativity==='Keep My Idea Exactly', wild=opt.creativity==='Go Wild';
- const toolList=b.target+' '+b.goal,modeler=/sand ?3d/i.test(toolList)?'Sand3D':/sculta/i.test(toolList)?'Sculta':'';
- const handoff=tool==='Blender'&&modeler;
+ const toolList=b.target+' '+pos.split('\n')[0],modeler=/sand ?3d/i.test(toolList)?'Sand3D':/sculta/i.test(toolList)?'Sculta':'';
+ const handoff=tool==='Blender'&&modeler&&guard(modeler);
  const resolution=/\b(?:\d+\s*(?:x|×|by|:)\s*\d+|\d{3,4}p|[248]k|square|widescreen|vertical|portrait|landscape)\b/i.test(wanted);
  const rate=/\b\d+\s*(?:fps|frames per second)\b/i.test(wanted),length=/\b\d+\s*(?:s|secs?|seconds?|min(?:utes?)?)\b/i.test(wanted);
  const output=/\b(?:obj|glb|gltf|fbx|usd[z]?|stl|\.blend|jpe?g|webp|png|mp4|mov|webm|gif|exr|tiff)\b/i.test(wanted);
@@ -895,16 +1090,20 @@ function localTranslate(raw,opt){
  let intentText=finish(intent);
  if(autoScene&&/kerala/i.test(b.vibe)&&/instagram/i.test(b.platform)&&goal.startsWith('Generate '+quantity+' distinct,'))intentText='Batch-render '+quantity+' distinct, recolorable auto rickshaws on one wet Kerala road at sunset. Keep the lighting, reflections and wear realistic across the PC renders and a short Instagram loop.';
  let intro=tool==='General'?'':(handoff?'Use '+target+'. ':('Work in '+target+'. '));
- const plain=concepts.filter(c=>!['recolor','batch'].includes(c.id)||!autoScene).slice(0,3).map(c=>directives[c.id]).join(' ');
+ const plain=[...studio.plain,...concepts.filter(c=>!studio.replace[c.id]&&(!['recolor','batch'].includes(c.id)||!autoScene)).map(c=>guard(directives[c.id]))].filter(Boolean).slice(0,3).join(' ');
  let simple=[intro+goal,needs,plain].filter(Boolean).join('\n\n');
  const terms=[],steps=[],defaults=[];
  let brief=kit.brief,check=kit.checks;
  if(handoff){
-  steps.push(TOOLKIT[modeler].brief+' Export one test model and confirm the material slots, scale and wheel contact in Blender before processing the batch.');
+  steps.push(TOOLKIT[modeler].brief+' Export one test model and confirm the material slots, scale and base contact in Blender before processing the remaining assets.');
   terms.push(TOOLKIT[modeler].terms);
   if(!output&&!/glb/.test(neg))defaults.push('Transfer the model as GLB.');
  }
- if(tool==='Blender'){
+ if(tool==='Blender'&&studio.cel&&!/\b(?:PBR|photorealistic|principled bsdf|cycles|eevee)\b/i.test(pos)){
+  brief='Use Blender Python (bpy) to assemble named strips in the Video Sequencer. Retain editable sources and compare the Standard view transform against the original palette.';
+  check='Scrub the shot and verify layer order and edge registration before rendering.';
+  if(!output)defaults.push('Keep the editable .blend source.');
+ }else if(tool==='Blender'){
   if(/eevee/i.test(wanted)||/cycles/i.test(neg))brief+=' Use Eevee and check screen-space effects from the final camera.';
   else if(/\bcycles\b/i.test(wanted))brief+=' Render with Cycles.';
   if(!/samples|\bspp\b/i.test(wanted)&&!/samples/.test(neg))defaults.push(/eevee/i.test(wanted)||/cycles/.test(neg)?'Eevee preview with 32 render samples.':(/cycles/i.test(wanted)?'64 preview samples':'Cycles with 64 preview samples')+(/denois/.test(neg)?'.':' and denoising.'));
@@ -932,19 +1131,27 @@ function localTranslate(raw,opt){
   if(!output&&!/glb/.test(neg))defaults.push(/3d print/i.test(wanted)?'Export a watertight STL for printing.':'Keep the editable source and export a GLB copy.');
  }else defaults.push(...kit.defaults);
  if(tool==='Unity/Godot'&&(has('smooth')||rate)){
-  const fps=Number(wanted.match(/(\d+)\s*fps/i)?.[1]);
+  const fps=Number(pos.match(/(\d+)\s*fps/i)?.[1]);
   if(fps>0)brief+=' Measure the whole frame against '+(1000/fps).toFixed(2)+' ms at '+fps+' fps.';
-  else defaults.push('Target 60 fps, or 16.67 ms per frame.');
+  else defaults.push('Set the target frame budget after profiling the intended device.');
  }
+ if(tool==='Vork'&&!/cpu[- ]only/i.test(pos)&&!/gpu|graphics card/i.test(neg))steps.push('Verify the pinned Vork build supports the available GPU and its Vulkan or Metal backend. Compare a single preview against the requested composition before batching.');
+ if(studio.filmOnly&&tool==='Video AI'&&/episode|movie|animated short/i.test(pos))defaults.length=0;
  steps.unshift(brief);
  if(handoff)steps.unshift(...steps.splice(1,1));
+ steps.push(...studio.lines);
  for(const c of concepts){
   let line=c.action.replace(', otherwise [DEFAULT: 480x270 internal canvas]','');
   if(c.id==='pixel'&&!resolution&&tool!=='Pixelcore')defaults.push('Use a 480x270 internal canvas.');
   if(c.id==='realism'){
-   line=line.split(' Match the brief')[0];
-   const extras=[/sunset|sunrise|golden hour/i.test(pos)&&'golden hour sun',/skin|wax|translucent/i.test(pos)&&'subsurface scattering',/\bfog\b/i.test(pos)&&'volumetric fog',/motion blur/i.test(pos)&&'motion blur'].filter(Boolean);
-   if(extras.length)line+=' Match the requested '+extras.join(', ')+'.';
+   const lighting=['Author procedural textures at object scale.','Read the normal map as Non-Color data in tangent space.','Vary roughness by material and check reflections at a grazing angle.','Match soft shadows to the key light.','Restrict ambient occlusion to nearby creases.'];
+   if(/sunset|sunrise|golden hour/i.test(pos))lighting.push('Place the golden hour sun low and verify the shadow direction.');
+   if(/skin|wax|translucent|subsurface/i.test(pos))lighting.push('Test subsurface scattering on translucent materials only, at the correct thickness.');
+   if(/\bfog\b|mist/i.test(pos))lighting.push('Separate distant planes with volumetric fog and keep the subject clear.');
+   if(/motion blur/i.test(pos))lighting.push('Compare motion blur on the fastest moving object against a sharp frame.');
+   if(/\bACES\b/i.test(pos))lighting.push('Verify ACES support in the active color configuration and apply the intended output transform once.');
+   else if(tool==='Blender')lighting.push('Compare AgX with the current view transform on a highlight test. Retain the intended palette.');
+   line=studio.cel&&!/photoreal|PBR|realistic (?:materials?|textures?|backgrounds?)/i.test(pos)?'Keep the established drawing style. Check the scale of props, direction of light and weight of motion.':lighting.join(' ');
   }
   if(c.id==='smooth'&&tool==='Claude Code'&&!/3d|webgl|game|mesh|gpu/i.test(pos))line='Profile frame time, avoid redundant renders and break up long tasks. Check input latency on the slowest target device.';
   if(c.id==='navigation'&&/drivers|racing/i.test(wanted))line='Use a track graph for racing lines, pathfinding for alternate routes, local steering for collision avoidance and line of sight to detect wrecks. Test a fully blocked lane.';
@@ -955,21 +1162,31 @@ function localTranslate(raw,opt){
   if(c.id==='batch'&&tool==='Blender'&&/rickshaw/i.test(b.goal))line+=' Lock the camera and wet-road setup. Drive paint, dirt masks and tail-light intensity from each row.';
   if(c.id==='glow'&&/tail ?lights?/i.test(pos))line+=' Assign the emissive shader only to the tail-light lenses.';
   if(c.id==='vector'&&tool==='Qwen-SVG')line='Name each editable group and keep transforms separate from paths.';
-  if(c.id==='world'&&/unity/i.test(wanted)&&!/godot/i.test(wanted))line=line.replace(', match heights at tile edges and consider Terrain3D for a compatible Godot project.', ' and match heights at tile edges.');
+  if(c.id==='world'&&studio.unity&&!/godot/i.test(pos))line=line.replace(', match heights at tile edges and consider Terrain3D for a compatible Godot project.', ' and match heights at tile edges.');
   if(/bloom/.test(neg))line=line.replace(' and restrained bloom','').replace(', subtle haze and controlled bloom',' and subtle haze');
   if(/haze|fog/.test(neg))line=line.replace(' or volumetric haze','').replace(', subtle haze','');
   if(/^(?:shadows?|any shadows?|all shadows?)$/i.test(neg.trim()))line=line.replace(/, soft shadows|, pixel-aligned shadows| and anchor objects with contact shadows/ig,"");
-  steps.push(line);
+  if(c.id==='smooth'&&studio.mobile&&studio.game)line='Measure a draw call budget for the actual scene. Test LODs and GPU instancing with repeated assets. Consider meshoptimizer for triangle meshes and dynamic resolution only if GPU-bound.';
+  if(c.id==='glow'&&tool==='Blender'&&!has('pixel')&&!/bloom|glare/i.test(neg))line+=' Test a masked compositor glare pass on the emissive material and compare edge detail.';
+  if(c.id==='physics'&&/Jolt/i.test(pos)&&!studio.filmOnly&&!studio.unity)line='Verify Jolt Physics supports this engine build. Test a resting contact and a fast crossing.';
+  if(c.id==='navigation'&&studio.unity&&!/recast/i.test(pos))line='Use the existing Unity navigation system. Test pathfinding around a blocker and line of sight through a doorway.';
+  if(c.id==='navigation'&&!guard('Recast Navigation'))line='Use the existing navigation system for pathfinding and steering. Test line of sight before detecting a hidden target.';
+  if(c.id==='world'&&!guard('FastNoiseLite'))line='Use the existing generator with a stable seed. Test chunk streaming and inspect adjacent tile seams.';
+  if(c.id==='physics'&&!guard('Jolt Physics'))line='Use the current engine’s rigidbodies, colliders and collision layers. Verify contact and rest.';
+  steps.push(studio.replace[c.id]||line);
  }
  if(tool==='General'&&concepts.length)steps.shift();
  if(raw.trim()===PRESETS[1].text&&autoScene&&goal.startsWith('Generate '+quantity+' distinct,')&&/instagram/i.test(b.platform)&&/glowing tail lights/i.test(b.must)&&/kerala/i.test(b.vibe)){
   simple=[intro+goal,'Use one Kerala golden-hour scene for the PC renders and a short, seamless Instagram loop. Keep the road reflections, dirt along each lower body and the glow from the tail lights consistent. Tires must touch the road and the paint should look worn, without a clean plastic finish.','Build one reusable setup for the lighting and effects. Show how to change one vehicle’s paint and rerun the batch without editing '+quantity+' models by hand.','Reference — '+b.vibe].join('\n\n');
   check='Run two contrasting test variants first. Confirm that repainting one leaves the other unchanged, tires meet the road, dirt stays in place and reflections follow the lights. Verify '+quantity+' unique IDs and compare the first and last frames of the loop.';
  }
+ for(const list of [steps,defaults])list.splice(0,list.length,...list.map(guard).filter(Boolean));
+ check=[guard(check),...studio.check].filter(Boolean).join(' ')||'Confirm every explicit requirement and exclusion.';
+ terms.push(...STUDIO_TOPICS.map(group=>group.terms));
  const options={'Claude Code':'Add an optional before-and-after demonstration with a reproducible test case.','Blender':'Explore a second camera pass that reveals the most important surface detail, keeping the base scene untouched.','Qwen-SVG':'Offer a second layer arrangement for a compact icon while retaining the original paths.','Video AI':'Try a separate cut using a match cut between two views of the same subject.','Unity/Godot':'Offer a replay of the most demanding interaction from a second viewpoint.','Pixelcore':'Test a second lighting pass with a slowly shifting highlight using only the existing colors.','Image AI':'Show a second crop using the same subject, palette and light.'};
- const extra=wild?defaultOf('Optional variation — '+(options[tool]||'Provide a contrasting second treatment that keeps every required detail.')):'';
+ const extra=wild?defaultOf('Optional variation — '+(guard(options[tool]||'')||'Provide a contrasting second treatment that keeps every required detail.')):'';
  let tech=[intro+goal,needs,steps.map((s,i)=>(i+1)+'. '+s).join('\n'),exact?'Keep unspecified creative choices open.':defaults.map(defaultOf).join('\n'),extra,'Verify — '+check].filter(Boolean).join('\n\n');
- if(tool==='General'&&pickWords(tech,concepts.map(c=>c.terms)).length<5)tech+='\n'+kit.brief;
+ if(tool==='General'&&pickWords(tech,[...concepts.map(c=>c.terms),...terms]).length<5)tech+='\n'+kit.brief;
  if(!exact&&defaults.length&&tool!=='Blender')simple+='\n\n'+defaultOf(defaults[0]);
  if(extra)simple+='\n'+extra;
  const sources=[...concepts.map(c=>c.terms),...terms,kit.terms];
@@ -1119,19 +1336,20 @@ function drawHistory(){
  const q=$('findHistory').value.trim().toLowerCase();const dest=$('historyList');dest.replaceChildren();
  $('histNote').textContent=(saveHistory?'The latest 75 translations are saved in this browser.':'History is paused. Existing entries are still available.');
  $('clearHistory').disabled=!list.length;
- for(const r of list.filter(r=>[r.raw,r.intent,r.tool,r.technical].join(' ').toLowerCase().includes(q))){
+ for(const r of q?list.filter(r=>[r.raw,r.intent,r.tool,r.technical].join(' ').toLowerCase().includes(q)):list){
   const wrap=node('div','histitem'),btn=node('button','reopen'),del=node('button','icon');
   btn.append(node('p','',r.intent),node('small','',r.tool+' · '+new Date(r.time).toLocaleString()));
-  btn.onclick=()=>{stopVoice();reset();current=r;idea.value=r.raw;idea.scrollTop=0;for(const k of ['tool','style','creativity'])$(k).value=r.opt[k];count();renderOutput();$('historyDialog').close();scrollInto(document.querySelector('.controls'))};
+  btn.onclick=()=>{stopVoice();reset();current={...r,opt:{...r.opt}};idea.value=r.raw;idea.scrollTop=0;for(const k of ['tool','style','creativity'])$(k).value=r.opt[k];count();renderOutput();$('historyDialog').close();scrollInto(document.querySelector('.controls'))};
   del.title='Remove entry';del.setAttribute('aria-label','Remove entry');del.innerHTML=icon('trash');del.onclick=()=>{list=list.filter(i=>i.id!==r.id);set('history',list);drawHistory()};
   wrap.append(btn,del);dest.append(wrap);
  }
  if(!dest.children.length)dest.append(node('p','info',q?'No matching translations.':'Your first translation will appear here.'));
 }
+$('historyDialog').addEventListener('close',()=>{if(!$('historyDialog').open)$('historyList').replaceChildren()});
 $('history').onclick=()=>{$('findHistory').value='';drawHistory();$('historyDialog').showModal()};
 $('findHistory').oninput=drawHistory;
 $('clearHistory').onclick=()=>{if(confirm('Remove all saved translations from this browser?')){list=[];set('history',list);drawHistory()}};
-const catalog=[...CONCEPTS.map(c=>({name:labels[c.id],terms:c.terms})),...knownTools.map(name=>({name,terms:TOOLKIT[name].terms}))];
+const catalog=[...STUDIO_TOPICS,...CONCEPTS.map(c=>({name:labels[c.id],terms:c.terms})),...knownTools.map(name=>({name,terms:TOOLKIT[name].terms}))];
 function dictionary(){
  const dest=$('entries');dest.replaceChildren();let found=0;
  const q=$('findTerm').value.trim().toLowerCase();
@@ -1205,7 +1423,9 @@ async function translate(example=false){
   if(provider==='Local')result=localTranslate(raw,opt);
   else {
    loading(true);const info=analyze(raw,opt);
-   const sys=SYSTEM_PROMPT+'\nVocabulary:\n'+JSON.stringify(PROMPT_DICTIONARY)+'\nTool notes:\n'+JSON.stringify(TOOLKIT[info.tool])+'\nRelevant patterns:\n'+info.concepts.map(c=>c.action).join('\n');
+   const plan=studioPlan(info);
+   const notes=info.tool==='Blender'&&plan.cel?{brief:'Preserve cel layers and palette with a Blender Python setup. Use the Sequencer where appropriate.'}:TOOLKIT[info.tool];
+   const sys=SYSTEM_PROMPT+'\nVocabulary:\n'+JSON.stringify(PROMPT_DICTIONARY)+'\nTool notes:\n'+JSON.stringify(notes)+'\nRelevant patterns:\n'+info.concepts.map(c=>plan.guard(plan.replace[c.id]||c.action)).concat(plan.lines,plan.check).join('\n');
    const task=JSON.stringify({target:opt.tool,style:opt.style,creativity:opt.creativity,brief:raw});
    const r=await callProvider(cfg,sys,task,ticket.signal);
    result=normalizeAI(r,info)
@@ -1234,13 +1454,15 @@ $('voice').onclick=()=>{
  try{active.start();idea.readOnly=true;$('voice').classList.add('live');$('voice').setAttribute('aria-pressed','true');$('voice').querySelector('span').textContent='Stop listening'}
  catch{stopVoice();error('Voice input could not start. Check microphone permissions.')}
 };
-window.addEventListener('pagehide',stopVoice);
+window.addEventListener('pagehide',()=>{stopVoice();stopHandoff?.()});
 function openHandoff(){
  $('handoffText').value=activeStyle()==='Simple'?current.simple:current.technical;
  $('handoff').showModal();
 }
 $('copyDraft').onclick=()=>copyText($('handoffText').value,$('copyDraft'));
+let stopHandoff=null;
 $('draftGo').onclick=()=>{
+ stopHandoff?.();
  const text=$('handoffText').value.trim(),id=$('recipient').value;
  if(!text||text.length>8000){$('draftInfo').textContent='Edit this draft to between 1 and 8,000 characters for Donna chat.';return}
  if(embedded){
@@ -1250,7 +1472,9 @@ $('draftGo').onclick=()=>{
  const dest=window.open(DAFTAR+'/?setup=yap','_blank');
  if(!dest){$('draftInfo').textContent='Pop-up blocked. Allow pop-ups or copy the draft into Daftar.';return}
  const notice=$('draftInfo');notice.textContent='Waiting for your private Daftar workspace to open…';
- const stop=()=>{window.removeEventListener('message',listener);clearTimeout(timer)};
+ const stop=()=>{window.removeEventListener('message',listener);clearTimeout(timer);
+  $('handoff').removeEventListener('close',stop);if(stopHandoff===stop)stopHandoff=null};
+ stopHandoff=stop;
  const listener=e=>{
   if(e.origin!==DAFTAR||e.source!==dest)return;
   if(e.data==='yap:ready'){dest.postMessage({type:'yap:draft',text,id},DAFTAR)}
@@ -1260,8 +1484,6 @@ $('draftGo').onclick=()=>{
  window.addEventListener('message',listener);$('handoff').addEventListener('close',stop,{once:true});
 };
 reset();
-
-
 </script>
 <style>
 /* dm-sans Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)

@@ -53,6 +53,35 @@ the supplied brief separate from instructions to Donna.
   software changes, retain interfaces and state transitions and require a
   regression check. For media, specify framing and temporal continuity.
 
+## Choose a production path
+
+Read the [tool cards](references/production-tools.md) when a brief names an
+engine, asks for a headless job, or mixes multiple packages. Choose the
+smallest compatible path that solves the stated problem. Check the pinned
+release, hardware and license. A tool name alone provides no evidence of
+installation, performance or authorization. Preserve explicit exclusions
+even when they conflict with a preset.
+
+- For code-first props, Sand3D uses Blender’s bpy, Sculta provides geometry
+  checks and CPU previews, and Vork renders scenes on compatible graphics
+  hardware. Record axes, units, pivots, an import check and the editable
+  source. Report a hardware mismatch before scheduling work.
+- For cel animation, separate layers, keep a model sheet and check silhouette,
+  pose timing and color continuity. If children are invited to answer in a
+  linear video, hold the response window before the reveal and offer an action
+  they can do aloud. A playable experience needs an input handler and tests
+  for timeout, double taps, pause and replay.
+- For believable weight, tie the verification to the action. Check foot
+  slide during planted poses or compare rebound heights after impact. For
+  interactive physics, separate fixed simulation steps from display refresh.
+- For mobile games, start with sustained CPU and GPU measurements. Match
+  performance goals to the stated devices. Avoid guessing draw calls, texture
+  dimensions, render settings or universal frame rates.
+
+For a requested iteration, define one change, inspect the resulting artifact
+under a named test and revise from the observed issue. Record the rerun,
+including any unresolved failure. Count only completed passes with evidence.
+
 ## Coordinate only when requested
 
 Use the [office manager template](references/office-managers.json). Donna owns

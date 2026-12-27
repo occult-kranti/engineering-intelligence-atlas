@@ -1,0 +1,44 @@
+// node tests/yap-studio.cjs [path/to/yap.js]
+const {readFileSync,existsSync}=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),path=require('node:path');
+const modulePath=process.argv[2]||[path.join(__dirname,'../web/yap.js'),path.join(__dirname,'yap.js')].find(existsSync);
+const source=readFileSync(modulePath,'utf8');
+const core=source.slice(source.indexOf('const TOOLKIT'),source.indexOf('async function callProvider'));
+const {localTranslate,STUDIO_TOPICS}=vm.runInNewContext(core+';({localTranslate,STUDIO_TOPICS})');
+let checks=0;
+const run=(raw,match,omit=null,tool='Auto-detect',creativity='Fill Blanks For Me')=>{
+ const r=localTranslate(raw,{tool,creativity});
+ const actions=r.technical.slice(r.technical.indexOf('\n1. ')+1);
+ assert(actions.startsWith('1.'),r.technical);
+ for(const word of match)assert(actions.includes(word),'Missing '+word+'\n'+r.technical);
+ if(omit)assert.doesNotMatch(actions,omit);
+ assert.equal(r.words.length,5);
+ assert.equal(new Set(r.words.map(e=>e.term)).size,5);
+ assert(r.words.every(e=>r.technical.toLowerCase().includes(e.term.toLowerCase())));
+ checks++;
+ return r;
+};
+const pilot=run('A girl and her puppy, a 2.5D Hinglish cartoon for kids. Ask a question and pause. Animate the paws and keep motion grounded. No photorealism, bloom or motion blur.',['cel layers','cue sheet','response window','contact pose','continuity','fixed timestep','Video Sequencer'],/cycles|PBR|bloom|motion blur|Jolt|GPU instancing/i);
+assert.equal(pilot.tool,'Blender');
+run('Godot play-along game for children, ask a question and wait. Game logic, restart.',['double taps','state transitions','timeout','response window'],/linear video/);
+run('Unity 6 mobile URP 30 fps with touch joystick, grass and custom shaders. Stream assets with Addressables, blockout in ProBuilder.',['33.33 ms','frame pacing','Shader Graph','Addressables','ProBuilder','safe area','texture atlas'],/60 fps|Terrain3D|50–80|512x512/);
+run('Blender realistic auto on a wet road at sunset. Keep tail lights glowing. No fog, bloom or motion blur.',['golden hour sun','normal map','tangent space','emissive'],/bloom|fog|motion blur/i);
+run('Blender realistic wax in a mist, ACES, motion blur',['subsurface scattering','volumetric fog','ACES','motion blur'],/AgX/);
+run('Blender illustration, 2.5D with a locked camera, no parallax',['model sheet'],/parallax/);
+run('Sculta water bowl export STL, no GLB',['Sculta-Pipe','clearance','manifold'],/GLB|Sand3D/);
+run('Build in Sand3D and render in Blender',['bpy','material names','isolat','dimension'],/wheel contact/i);
+run('Vork render on CPU only',['versioned Vork','blocker'],/Vulkan|Metal/);
+run('Vork local render',['Vulkan or Metal','pinned']);
+run('Use Material Maker for a bowl',['Material Maker','UV coordinates'],/Terrain3D/);
+run('Godot cave game. Dig editable voxel terrain with Jolt Physics.',['Voxel Tools','Jolt Physics','fixed timestep','collider'],/Terrain3D/);
+run('Godot 4 big world with streaming terrain',['Terrain3D','FastNoiseLite','chunk streaming']);
+run('Wicked Engine game. Use ozz-animation, meshoptimizer and Effekseer in a C++ runtime.',['Wicked Engine','ozz-animation','meshoptimizer','Effekseer','overdraw']);
+run('NPCs find me around doors using Recast Navigation',['Recast Navigation','Detour','pathfinding','line of sight']);
+run('Blender ball bouncing off a step for a film',['restitution','contact point','fixed timestep','editable keys'],/Jolt|destruction|debris/i);
+run('Blender cel animation for children with no questions, no interactive pause',['cel layers'],/response window|cue sheet/i);
+run('Unity URP game for a phone. No Jolt, bloom or parallax.',['95th percentile','sustained load'],/Jolt|bloom|parallax|60 fps/);
+run('Sand3D bowl, 80 mm high, export OBJ',['named Sand3D'],/DEFAULT|GLB/,'Sand3D','Keep My Idea Exactly');
+run('Claude Code login form with tests',['regression test'],/Vork|URP|physics|cel layers/);
+run('Mobile game should be smooth. No plugins.',['sustained load'],/meshoptimizer|Jolt Physics|Terrain3D/);
+run('Vork preview. No CPU, GPU or cloud.',['blocker'],/GPU|Vulkan|Metal/);
+console.log(checks+' studio translations passed, '+STUDIO_TOPICS.reduce((n,x)=>n+Object.keys(x.terms).length,0)+' topic definitions.');
+
